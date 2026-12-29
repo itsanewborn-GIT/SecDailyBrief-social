@@ -25,9 +25,10 @@ _ORIGINES_LOGOS = (
     "https://itsanewborn-git.github.io/",
     "https://hormerty.github.io/",
 )
-_NOMS_LOGOS = ("x", "bluesky", "telegram", "discord")
-# Une seule source de vérité pour la CSP et le filtre d'attributs : les quatre logos
+_NOMS_LOGOS = ("x", "bluesky", "telegram")
+# Une seule source de vérité pour la CSP et le filtre d'attributs : les trois logos
 # réellement publiés, sur l'origine actuelle et l'ancienne origine du compte.
+# Discord n'a plus de logo : le pied du rapport porte un lien texte.
 LOGOS_PARTAGE = tuple(
     f"{origine}SecDailyBrief/social/logos/{nom}.png"
     for origine in _ORIGINES_LOGOS

@@ -81,8 +81,9 @@ documentation reste en français).
    Depuis le 27 décembre, le corps HTML du rapport est **assaini au point d'insertion**
    par `nh3==0.3.8` (Ammonia) avec listes blanches de balises, attributs et propriétés CSS.
    Les scripts et contenus actifs sont supprimés, les schémas actifs des liens limités à http(s),
-   les images aux quatre logos de partage des deux origines officielles, et les liens reçoivent
-   `rel="noopener noreferrer"` ; les liens relatifs du rapport sont conservés.
+   les images aux trois logos de partage (X, Bluesky, Telegram) des deux origines officielles,
+   et les liens reçoivent `rel="noopener noreferrer"` ; Discord est un lien texte, sans image ;
+   les liens relatifs du rapport sont conservés.
    Les styles utiles au rapport sont conservés. Les pages
    portent aussi une CSP sans script, avec styles en ligne et logos autorisés.
 5. Il publie la page sur GitHub Pages (branche `gh-pages` du dépôt programme, clone

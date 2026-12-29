@@ -752,3 +752,12 @@ La suite sociale complète passe : **341 tests**, Ruff vert. Les tests dédiés 
 validation des URL et jetons, les limites UTF-16, les secrets absents de l'état et des
 erreurs, les issues incertaines sans renvoi, les lots d'alertes et le quotidien sur les
 deux canaux.
+
+## Retrait du logo Discord du pied de partage (29 décembre 2026)
+
+- Le propriétaire a demandé, dans le doute sur les conditions de marque, de remplacer le
+  logo Discord par le texte **Discord**. Le logo n'est plus référencé par le pied
+  `Partager sur`, ni admis par `LOGOS_PARTAGE` / la CSP des pages Social ; `discord.png`
+  reste sur `gh-pages` pour les anciens mails déjà envoyés et les pages déjà publiées.
+- Les logos X, Bluesky et Telegram restent utilisés ; voir `docs/LOGOS.md` pour leur
+  provenance et les conditions de marque publiées par chaque plateforme.
