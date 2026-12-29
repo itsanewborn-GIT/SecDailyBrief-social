@@ -238,8 +238,10 @@ plafond et jamais recopiés.
 
 ## Partage depuis le mail (19 décembre 2026, soir) — source unique
 
-L'utilisateur a retenu : **X, Bluesky et Telegram** (Discord abandonné pour l'instant) ;
-liens dans le **HTML du mail**, la **version texte** et le **PDF** ; présentation
+L'utilisateur a d'abord retenu **X, Bluesky et Telegram** (Discord abandonné pour
+l'instant). **Mise à jour du 29 décembre 2026 : le partage comporte quatre logos
+cliquables, X, Bluesky, Telegram et Discord.** Les liens figurent dans le
+**HTML du mail**, la **version texte** et le **PDF** ; présentation
 « Partager sur » suivi des **vrais logos hébergés sur GitHub Pages** (pas de badge texte) ;
 et la **source unique** du message.
 
@@ -247,14 +249,15 @@ et la **source unique** du message.
   ré-épinglé dans `vendor/veille.py` 372 616 octets) : `construire_partage(groups, …)`
   calcule la sélection, les faits et les textes X/Bluesky (port des règles validées) ;
   `partage.json` est écrit dans le dossier de données avant l'envoi ; `render_html`
-  ajoute le pied « Partager sur » + les trois logos cliquables ; `render_text` ajoute
-  les trois liens en clair (le PDF les rend cliquables via `_ligne_en_xml`).
+  ajoute le pied « Partager sur » + les quatre logos cliquables ; `render_text` ajoute
+  les quatre liens en clair (le PDF les rend cliquables via `_ligne_en_xml`).
   `liens_partage()` construit les URL d'intention : `x.com/intent/tweet?text=…`,
   `bsky.app/intent/compose?text=…`, `t.me/share/url?url=<page>&text=…` (le texte
-  Telegram est celui de X moins la ligne `Details:` que `url` fournit déjà).
-- **Logos** : `x.png`, `bluesky.png`, `telegram.png` sur `gh-pages` (`social/logos/`,
-  commit `6be4b80`), vignettes PNG 120 px de Wikimedia Commons (domaine public) —
-  voir `docs/LOGOS.md`. URL vérifiées 200.
+  Telegram est celui de X moins la ligne `Details:` que `url` fournit déjà), et
+  `discord.com/app` (pas de web intent prérempli : le message est collé).
+- **Logos** : `x.png`, `bluesky.png`, `telegram.png`, `discord.png` sur `gh-pages`
+  (`social/logos/`), vignettes PNG issues de Wikimedia Commons et de l'archive
+  officielle Discord — voir `docs/LOGOS.md`. URL vérifiées 200.
 - **Dépôt social** : `lecture.charger_journee` lit `partage.json` en priorité (date du
   jour, forme contrôlée), construit `Journee` depuis `priorites`/`retenus` et met les
   textes du moteur dans `Journee.textes` ; `cli._compositions` les utilise tels quels.
@@ -657,3 +660,91 @@ inchangées.
 - Les pages sont vérifiées dans Chromium par `tests/test_page_csp_browser.py` ; la
   vérification de migration contrôle en plus les 11 pages et l'index. Aucune publication
   Bluesky ou X n'a été déclenchée.
+
+## Discord et Telegram comme canaux de publication (29 décembre 2026)
+
+Demande de l'utilisateur : « Il manque Discord et Telegram dans Social » et « Les 2 »,
+avec le partage du mail « Partager sur » suivi des quatre logos X, Bluesky, Discord et
+Telegram. Le partage du mail était déjà conforme dans le moteur épinglé : le pied
+« Partager sur » contient les quatre images cliquables (tests ciblés du moteur verts,
+`test_le_mail_html_porte_partager_sur_avec_les_logos_et_les_liens_d_intention` et
+`test_le_logo_discord_ouvre_le_client_web_sans_pretendre_a_un_intent`). Le travail a
+porté sur le dépôt social : Discord et Telegram sont désormais des réseaux de
+publication, pour le post quotidien comme pour les alertes.
+
+### 1. Réseau
+
+- **Discord** : `discord_api.valider_webhook` n'accepte que
+  `https://discord.com/api/webhooks/<identifiant>/<jeton>`, avec hôte, schéma et chemin
+  stricts, sans port, identifiants dans l'URL, requête ni fragment. Le client ajoute
+  `wait=true` pour obtenir l'identifiant du message. Toute autre destination est
+  refusée avant transport.
+- **Telegram** : origine fixe `https://api.telegram.org`, chemin construit avec un jeton
+  validé (`<chiffres>:<20 caractères au moins>`), conversation numérique ou
+  `@nom_canal`. Le jeton ne sort jamais dans un message, un journal ou l'état.
+- Les deux clients passent par `http_borne.requete` : HTTPS obligatoire, redirections
+  refusées, réponse bornée à 1 Mio, délai de 30 s. Aucun nouveau transport.
+
+### 2. Secrets
+
+- Variables d'environnement uniquement : `SECD_SOCIAL_DISCORD_WEBHOOK`,
+  `SECD_SOCIAL_TELEGRAM_TOKEN` et `SECD_SOCIAL_TELEGRAM_CHAT`. Aucune valeur sur la ligne
+  de commande, dans l'état, dans les pages ou dans un fichier suivi. Le modèle
+  `outils/secrets.exemple.cmd` les documente à vide.
+- Un webhook Discord et un jeton Telegram sont des secrets : l'URL du webhook et le
+  jeton dans le chemin Telegram ne sont jamais recopiés dans une erreur. Les messages
+  d'échec ne contiennent que le service et un statut HTTP court.
+- Les tests utilisent des valeurs factices et vérifient l'absence de ces valeurs dans
+  l'état et dans les erreurs.
+
+### 3. Bornes
+
+| Borne | Valeur | Justification |
+|---|---|---|
+| Limite Discord | 2 000 unités UTF-16 | limite de contenu d'un message Discord ; `longueur_utf16` est conservatrice (un caractère hors plan de base compte deux unités). |
+| Limite Telegram | 4 096 unités UTF-16 | limite de `sendMessage` ; même mesure conservatrice. |
+| Réponse HTTP | 1 Mio | plafond commun de `http_borne`, réponse Discord/Telegram de quelques centaines d'octets. |
+| Délai | 30 s | délai commun de `http_borne`. |
+
+Les textes du quotidien sont composés par `redaction._composer` avec les limites
+Discord et Telegram ; les lots d'alertes passent par `alertes.composer_lot`, qui utilise
+`redaction.mesure_limite(reseau)` et peut donc placer davantage d'alertes dans un
+message Discord ou Telegram. Chaque client revérifie la limite avant le transport.
+
+### 4. Validation
+
+- Texte vide, non encodable en UTF-8 ou hors limite : `RefusDefinitif` avant tout appel.
+- URL de webhook Discord et couple jeton/conversation Telegram validés avant l'appel ;
+  un 4xx est un `RefusDefinitif`, un 5xx, une panne de transport ou une réponse 200
+  illisible après envoi est une `IssueIncertaine`.
+- Les succès attendus sont 200 avec un identifiant de message (Discord avec
+  `wait=true` ; Telegram avec `ok: true` et `message_id` entier) ; Discord accepte aussi
+  204. Discord envoie `allowed_mentions: {"parse": []}`, Telegram n'active aucun
+  `parse_mode`.
+
+### 5. Persistance
+
+- L'état reste `state/publications.json`, par jour (ou clé d'alerte) et par réseau. Les
+  nouveaux champs sont `id` (identifiant du message Discord ou de Telegram) ; aucun
+  secret n'y entre.
+- Discord et Telegram n'offrent pas de clé d'idempotence côté service : seuls Bluesky
+  bénéficie de `reprise_idempotente=True`. Un état `en_cours` ou `incertain` interdit
+  tout renvoi automatique pour les deux nouveaux canaux, comme pour X.
+
+### 6. Chemins d'échec
+
+- Une configuration absente est refusée par la CLI (code 2) avant toute écriture d'état.
+  Une destination invalide est un refus définitif (`echec`), retentable après correction.
+- Un refus 4xx laisse `echec` ; une panne de transport, un 5xx ou une réponse illisible
+  après envoi laisse `incertain` et interdit le renvoi automatique.
+- Les alertes suivent le même chemin que X : un canal en échec ou incertain laisse les
+  clés non mémorisées et n'empêche pas les autres réseaux configurés de publier.
+- Aucun envoi réel n'a été fait. Les tâches `SecDailyBrief-social-Jour` et
+  `SecDailyBrief-social-Alerte` restent **Disabled**.
+
+### Vérification
+
+La suite sociale complète passe : **318 tests**, Ruff vert. Les tests dédiés couvrent la
+validation des URL et jetons, les limites UTF-16, les secrets absents de l'état et des
+erreurs, les issues incertaines sans renvoi, les lots d'alertes et le quotidien sur les
+deux canaux.

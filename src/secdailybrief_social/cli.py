@@ -14,7 +14,10 @@ Les secrets viennent uniquement de l'environnement :
 
 - ``SECD_SOCIAL_BLUESKY_IDENTIFIER`` (pseudo ou DID) et
   ``SECD_SOCIAL_BLUESKY_APP_PASSWORD`` (mot de passe d'application dédié) ;
-- ``SECD_SOCIAL_X_TOKEN`` (jeton OAuth 2.0 utilisateur, portée ``tweet.write``).
+- ``SECD_SOCIAL_X_TOKEN`` (jeton OAuth 2.0 utilisateur, portée ``tweet.write``) ;
+- ``SECD_SOCIAL_DISCORD_WEBHOOK`` (URL officielle du webhook du canal Discord) ;
+- ``SECD_SOCIAL_TELEGRAM_TOKEN`` et ``SECD_SOCIAL_TELEGRAM_CHAT`` (jeton de bot et
+  identifiant de conversation).
 
 Aucun secret n'est accepté sur la ligne de commande, ni écrit dans l'état, ni affiché.
 """
@@ -30,7 +33,18 @@ from datetime import datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from . import __version__, alertes, bluesky, lecture, page, pages, redaction, x_api
+from . import (
+    __version__,
+    alertes,
+    bluesky,
+    discord_api,
+    lecture,
+    page,
+    pages,
+    redaction,
+    telegram,
+    x_api,
+)
 from . import etat as etat_mod
 from .erreurs import IssueIncertaine, RefusDefinitif
 from .modele import Composition, Journee
@@ -38,7 +52,7 @@ from .stockage import ecrire_atomique
 from .verrou import VerrouIndisponible, verrou
 
 RACINE = Path(__file__).resolve().parents[2]
-REPONSES_RESEAU = ("bluesky", "x")
+REPONSES_RESEAU = ("bluesky", "x", "discord", "telegram")
 
 
 def date_par_defaut() -> str:
@@ -52,7 +66,10 @@ def date_par_defaut() -> str:
 def _parseur() -> argparse.ArgumentParser:
     parseur = argparse.ArgumentParser(
         prog="secdailybrief-social",
-        description="Post quotidien des failles prioritaires (X, Bluesky) et page HTML du jour.",
+        description=(
+            "Post quotidien des failles prioritaires (X, Bluesky, Discord, Telegram) "
+            "et page HTML du jour."
+        ),
     )
     parseur.add_argument("--version", action="version", version=__version__)
     parseur.add_argument(
@@ -119,6 +136,7 @@ def _parseur() -> argparse.ArgumentParser:
 
 def _compositions(journee: Journee) -> dict[str, Composition]:
     """Les textes du jour : ceux du moteur (source unique), sinon le calcul historique."""
+    url = redaction.url_page(journee.date)
     if journee.textes:
         resultat: dict[str, Composition] = {}
         for reseau in ("x", "bluesky"):
@@ -163,16 +181,23 @@ def _compositions(journee: Journee) -> dict[str, Composition]:
                 variante=variante,
             )
         else:
+            resultat["discord"] = redaction.texte_discord(journee, url)
+            resultat["telegram"] = redaction.texte_telegram(journee, url)
             return resultat
-    url = redaction.url_page(journee.date)
     return {
         "x": redaction.texte_x(journee, url),
         "bluesky": redaction.texte_bluesky(journee, url),
+        "discord": redaction.texte_discord(journee, url),
+        "telegram": redaction.texte_telegram(journee, url),
     }
 
 
 def _unite(reseau: str) -> str:
-    return "pondérés" if reseau == "x" else "caractères"
+    if reseau == "x":
+        return "pondérés"
+    if reseau in ("discord", "telegram"):
+        return "unités UTF-16"
+    return "caractères"
 
 
 def _apercu(journee: Journee) -> int:
@@ -257,8 +282,11 @@ def _build(args, journee: Journee) -> int:
     ecrire_atomique(dossier / "index.html", page.produire_index(dates))
     print(f"Page écrite : {dossier / (journee.date + '.html')}")
     print(f"Page publique attendue : {url}")
-    print(f"Textes : {journee.date}.x.txt ({compositions['x'].poids} pondérés), "
-          f"{journee.date}.bluesky.txt ({compositions['bluesky'].poids} caractères)")
+    textes = ", ".join(
+        f"{journee.date}.{reseau}.txt ({composition.poids} {_unite(reseau)})"
+        for reseau, composition in compositions.items()
+    )
+    print(f"Textes : {textes}")
     return 0
 
 
@@ -277,6 +305,18 @@ def _jeton_x() -> str:
     return os.environ.get("SECD_SOCIAL_X_TOKEN", "").strip()
 
 
+def _webhook_discord() -> str:
+    return os.environ.get("SECD_SOCIAL_DISCORD_WEBHOOK", "").strip()
+
+
+def _identifiants_telegram() -> tuple[str, str] | None:
+    jeton = os.environ.get("SECD_SOCIAL_TELEGRAM_TOKEN", "").strip()
+    chat = os.environ.get("SECD_SOCIAL_TELEGRAM_CHAT", "").strip()
+    if jeton and chat:
+        return jeton, chat
+    return None
+
+
 def _reseaux_configures() -> list[str]:
     """Réseaux dont les variables d'environnement sont présentes (ordre stable)."""
     reseaux: list[str] = []
@@ -284,6 +324,10 @@ def _reseaux_configures() -> list[str]:
         reseaux.append("bluesky")
     if _jeton_x():
         reseaux.append("x")
+    if _webhook_discord():
+        reseaux.append("discord")
+    if _identifiants_telegram() is not None:
+        reseaux.append("telegram")
     return reseaux
 
 
@@ -372,9 +416,33 @@ def _executer_publication(
                 "deja_presente": publication.deja_presente,
                 "erreur": "",
             }
-        else:
+        elif reseau == "x":
             publication_x = x_api.publier(jeton=_jeton_x(), texte=texte)
             champs = {"statut": "publie", "id": publication_x.id, "erreur": ""}
+        elif reseau == "discord":
+            webhook = _webhook_discord()
+            if not webhook:
+                raise RuntimeError("Webhook Discord absent pendant la publication.")
+            publication_discord = discord_api.publier(webhook=webhook, texte=texte)
+            champs = {
+                "statut": "publie",
+                "id": publication_discord.id,
+                "erreur": "",
+            }
+        elif reseau == "telegram":
+            identifiants = _identifiants_telegram()
+            if identifiants is None:
+                raise RuntimeError("Identifiants Telegram absents pendant la publication.")
+            publication_telegram = telegram.publier(
+                jeton=identifiants[0], chat=identifiants[1], texte=texte
+            )
+            champs = {
+                "statut": "publie",
+                "id": str(publication_telegram.message_id),
+                "erreur": "",
+            }
+        else:
+            raise ValueError(f"réseau inconnu : {reseau!r}")
     except RefusDefinitif as exc:
         for cle in lot:
             etat_mod.noter(etat, cle, reseau, statut="echec", erreur=str(exc)[:200])
@@ -420,8 +488,12 @@ def _executer_publication(
     etat_mod.enregistrer(chemin_etat, etat)
     if reseau == "bluesky":
         print(f"Bluesky : publié — {champs.get('uri')} ({champs.get('cid')})")
-    else:
+    elif reseau == "x":
         print(f"X : publié — tweet {champs.get('id')}")
+    elif reseau == "discord":
+        print(f"Discord : publié — message {champs.get('id') or '(sans identifiant)'}")
+    else:
+        print(f"Telegram : publié — message {champs.get('id')}")
     return "publie"
 
 
@@ -498,6 +570,21 @@ def _publier_sous_verrou(args, journee: Journee, composition: Composition, chemi
         print(
             "X : variable SECD_SOCIAL_X_TOKEN manquante ; utilisez --dry-run pour "
             "un aperçu ou publiez le texte manuellement.",
+            file=sys.stderr,
+        )
+        return 2
+    if reseau == "discord" and not _webhook_discord():
+        print(
+            "Discord : variable SECD_SOCIAL_DISCORD_WEBHOOK manquante ; utilisez "
+            "--dry-run pour un aperçu sans réseau.",
+            file=sys.stderr,
+        )
+        return 2
+    if reseau == "telegram" and _identifiants_telegram() is None:
+        print(
+            "Telegram : variables SECD_SOCIAL_TELEGRAM_TOKEN et "
+            "SECD_SOCIAL_TELEGRAM_CHAT manquantes ; utilisez --dry-run pour un aperçu "
+            "sans réseau.",
             file=sys.stderr,
         )
         return 2

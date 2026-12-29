@@ -1,9 +1,9 @@
 # SecDailyBrief-social
 
-Le post quotidien des failles prioritaires du rapport **SecDailyBrief**, sur **X** et
-**Bluesky**, avec sa page HTML publique du jour — **textes en anglais** (décision de
-l'utilisateur du 19 décembre 2026 : toucher plus de monde ; la documentation reste en
-français).
+Le post quotidien des failles prioritaires du rapport **SecDailyBrief**, sur **X**,
+**Bluesky**, **Discord** et **Telegram**, avec sa page HTML publique du jour — **textes en
+anglais** (décision de l'utilisateur du 19 décembre 2026 : toucher plus de monde ; la
+documentation reste en français).
 
 ## État au 29 décembre 2026 (clôture)
 
@@ -23,10 +23,12 @@ français).
   d'origine. Dates du 23 au 29 : reconstruction depuis les archives locales. La page du 23
   remplace le rapport « LOCAL PREVIEW — NOTHING SENT » par le rapport archivé réellement
   envoyé ; les liens de l'ancien compte pointent vers les nouveaux dépôts publics.
-- **Bluesky branché** et X sans jeton : la configuration de publication est inchangée ; aucun
-  envoi réel n'a été déclenché pendant la clôture. Les deux tâches planifiées
-  `SecDailyBrief-social-Jour` et `SecDailyBrief-social-Alerte` restent **Disabled**.
-- **287 tests**, `ruff` propre ; vérification CSP réelle dans Chromium et contrôle de
+- **Bluesky branché**, X sans jeton, et **Discord et Telegram pris en charge** par les
+  clients de publication ; leurs secrets éventuels restent dans l'environnement hors dépôt.
+  Aucun envoi réel n'a été déclenché pour ces deux nouveaux canaux. Les deux tâches
+  planifiées `SecDailyBrief-social-Jour` et `SecDailyBrief-social-Alerte` restent
+  **Disabled**.
+- **318 tests**, `ruff` propre ; vérification CSP réelle dans Chromium et contrôle de
   conservation effectués le 29 décembre 2026.
 
 ## Ce que fait le dépôt
@@ -48,12 +50,15 @@ français).
    sont invalides, suit la lecture historique (rapports antérieurs au 19 décembre au soir).
 2. Il regroupe les lignes « TOP PRIORITIES TODAY » qui désignent le même produit, les
    classe selon une règle explicite (ci-dessous) et en retient trois au plus.
-3. Il rédige deux textes **en anglais** : **X** (280 caractères pondérés, URL = 23) et
+3. Il rédige les textes **en anglais** : **X** (280 caractères pondérés, URL = 23),
    **Bluesky** (300 selon la mesure NFC locale partagée, sans marques combinantes,
-   liens en facettes). Cette mesure n'implémente pas complètement UAX #29 : les séquences
-   combinantes atypiques restent hors garantie et elle ne prétend pas reproduire le
-   comptage du PDS. La limite locale mesurée n'est jamais franchie ;
-   la dégradation est décrite plus bas.
+   liens en facettes), **Discord** (2 000 unités UTF-16) et **Telegram** (4 096 unités
+   UTF-16). Les textes X et Bluesky du `partage.json` du moteur sont repris après
+   revalidation ; Discord et Telegram sont composés par le même assembleur avec leurs
+   propres limites. La mesure Bluesky n'implémente pas complètement UAX #29 : les
+   séquences combinantes atypiques restent hors garantie et elle ne prétend pas
+   reproduire le comptage du PDS. La limite locale mesurée n'est jamais franchie ; la
+   dégradation est décrite plus bas.
 4. Il écrit la page HTML autonome du jour, **en anglais** : compteurs, faits, CVE,
    source de chaque élément, toutes les priorités du rapport, méthode, lien vers le
    dépôt du programme, balises Open Graph / Twitter (`og:locale en_US`). Aucune
@@ -86,7 +91,8 @@ français).
    renvoyée à l'aveugle.
 6. Toutes les heures, il lit les **alertes nouvelles** du moteur
    (`alertes_envoyees.json` + lignes `major` de `journal.log`) et poste un message compact
-   par lot, en anglais, avec la même idempotence. Chaque alerte y tient sur une ligne
+   par lot, en anglais, sur les réseaux configurés (X, Bluesky, Discord, Telegram), avec
+   la même idempotence. Chaque alerte y tient sur une ligne
    `KEV CVE-… :` ou `CVE-… :` suivie de quatre ou cinq mots-clés ; plusieurs tiennent
    dans un même post grâce au lien court `is.gd` (repli sur l'URL complète si le service
    manque). Il met aussi à jour la page du jour avec les alertes livrées.
@@ -108,7 +114,7 @@ Les commandes d'essai :
 ```powershell
 $env:PYTHONPATH = "D:\Security Code GitHub\SecDailyBrief-social\src"
 
-# les deux textes, leur mesure et la variante retenue
+# les textes, leur mesure et la variante retenue
 python -m secdailybrief_social --date 2026-12-19 apercu
 
 # page HTML, textes .txt, résumé .json et index dans site/social/
@@ -134,6 +140,8 @@ site/social/
   2026-12-19.html        page publique autonome (gabarit GitHub Pages : /social/)
   2026-12-19.x.txt       texte X (253/280 pondérés le 19/12)
   2026-12-19.bluesky.txt texte Bluesky (295/300 caractères le 19/12)
+  2026-12-19.discord.txt texte Discord
+  2026-12-19.telegram.txt texte Telegram
   2026-12-19.json        résumé structuré : compteurs, retenus, textes, variantes
   index.html             index des pages déjà générées
 ```
@@ -153,7 +161,7 @@ C'est la traduction exacte de l'exemple validé en français (« Cela me semble 
 Le texte Bluesky du même jour tient en 295 caractères : les mentions `(CVSS …)` sont
 retirées pour tenir dans la limite de 300 (elles restent sur la page HTML).
 
-Une copie versionnée de cette sortie du 19 décembre (page, deux textes, résumé JSON)
+Une copie versionnée de cette sortie du 19 décembre (page, textes, résumé JSON)
 se trouve dans [`exemples/2026-12-19/`](exemples/2026-12-19/) ; elle se régénère avec
 `build`.
 
@@ -222,6 +230,9 @@ appliquée est écrite dans le `.json` et affichée par `apercu`.
   reproduire celle du PDS. Les textes quotidiens générés sont en anglais en NFC, sans
   emoji (le bandeau des alertes est l'exception). Le plafond local de 300 est vérifié
   avant tout appel réseau.
+- **Discord** et **Telegram** : `longueur_utf16` compte les unités UTF-16, mesure
+  conservatrice (un caractère hors plan de base compte deux unités). Les plafonds locaux
+  sont 2 000 et 4 096 ; les clients les revérifient avant le transport.
 
 ### Alertes horaires (`alertes.py`)
 
@@ -272,6 +283,8 @@ un premier `putRecord` refusé (voir la leçon TID ci-dessous) ; X n'a pas de je
 |---|---|---|
 | Bluesky | `SECD_SOCIAL_BLUESKY_IDENTIFIER`, `SECD_SOCIAL_BLUESKY_APP_PASSWORD` | `com.atproto.server.createSession`, `com.atproto.repo.getRecord`, `com.atproto.repo.putRecord` sur `https://bsky.social` |
 | X | `SECD_SOCIAL_X_TOKEN` (OAuth 2.0 utilisateur, portée `tweet.write`) | `POST https://api.x.com/2/tweets` |
+| Discord | `SECD_SOCIAL_DISCORD_WEBHOOK` (URL officielle du webhook du canal) | `POST https://discord.com/api/webhooks/<id>/<jeton>?wait=true` |
+| Telegram | `SECD_SOCIAL_TELEGRAM_TOKEN`, `SECD_SOCIAL_TELEGRAM_CHAT` | `POST https://api.telegram.org/bot<jeton>/sendMessage` |
 
 Le mot de passe Bluesky est un **mot de passe d'application dédié**, jamais le mot de
 passe principal. Aucun secret n'est accepté en argument : uniquement par l'environnement.
@@ -284,9 +297,11 @@ compte courant, `icacls /inheritance:r`). Modèle :
 `outils\tache_quotidienne.cmd` et `outils\tache_alertes.cmd` l'appellent s'il existe.
 
 ```powershell
-# après avoir posé les deux variables Bluesky dans l'environnement du terminal
+# après avoir posé les variables du réseau voulu dans l'environnement du terminal
 python -m secdailybrief_social --date 2026-12-19 publier --reseau bluesky --dry-run
 python -m secdailybrief_social --date 2026-12-19 publier --reseau bluesky
+python -m secdailybrief_social --date 2026-12-19 publier --reseau discord --dry-run
+python -m secdailybrief_social --date 2026-12-19 publier --reseau telegram --dry-run
 ```
 
 ### Idempotence (`state/publications.json`)
@@ -296,7 +311,8 @@ Par jour (ou par alerte `alerte-YYYY-MM-DD-<CVE>`) et par réseau, un statut :
 statut inconnu est refusé, jamais pris pour vide). La racine porte aussi `alertes_vues`.
 
 - `publie` → plus rien n'est envoyé, même si le texte a changé depuis.
-- `en_cours` / `incertain` → refus pour X (pas de renvoi aveugle). Pour Bluesky, la
+- `en_cours` / `incertain` → refus pour X, Discord et Telegram (pas de renvoi aveugle :
+  ces API n'offrent pas de clé d'idempotence). Pour Bluesky, la
   reprise est permise parce que le client relit d'abord l'enregistrement du jour :
   même texte → rien n'est réécrit ; autre texte → refus ; absent → `putRecord` avec la
   clé TID déterministe dérivée du jour. Une réponse perdue se rejoue donc sous la même
@@ -345,27 +361,30 @@ et `state\tache-alertes.log`. Les tâches tournent sous le compte courant
 
 Détaillée dans [`docs/DECISIONS.md`](docs/DECISIONS.md). En bref :
 
-1. **Réseau** : deux destinations HTTPS fixes (`https://bsky.social`, uniquement XRPC ;
-   `https://api.x.com/2/tweets`), plus `git push` vers `origin` (dépôt programme) pour
-   la page. Toute redirection HTTP est refusée. HTTPS obligatoire, pas de destination
-   configurable pour les API.
-2. **Secrets** : variables d'environnement seulement ; `Authorization: Bearer` vers
-   l'origine fixe ; jamais journalisés, jamais dans l'état, corps d'erreur jamais recopié.
-   Le jeton git n'est jamais écrit ni affiché par le code ; git utilise le gestionnaire
-   d'identifiants du poste.
+1. **Réseau** : destinations HTTPS fixes (`https://bsky.social`, uniquement XRPC ;
+   `https://api.x.com/2/tweets` ; `https://api.telegram.org`), plus un webhook Discord
+   limité à `https://discord.com/api/webhooks/<id>/<jeton>` ; le domaine, le schéma, le
+   chemin et l'absence de redirection sont contrôlés. S'y ajoutent `git push` vers
+   `origin` (dépôt programme) pour la page. Toute redirection HTTP est refusée.
+2. **Secrets** : variables d'environnement seulement ; `Authorization: Bearer` pour
+   Bluesky et X, URL de webhook pour Discord et jeton de bot dans le chemin pour
+   Telegram. Les secrets ne sont jamais journalisés, jamais dans l'état, et les corps
+   d'erreur ne sont jamais recopiés. Le jeton git n'est jamais écrit ni affiché par le
+   code ; git utilise le gestionnaire d'identifiants du poste.
 3. **Bornes** : réponses lues en flux, plafond 1 Mio (`http_borne.PLAFOND_REPONSE`),
    délai de 30 s contrôlé entre deux blocs ; textes bornés par construction
-   (280/300) ; titre d'alerte tronqué si besoin.
+   (280/300/2 000/4 096 unités selon le réseau) ; titre d'alerte tronqué si besoin.
 4. **Validation** : date `YYYY-MM-DD` réelle (aucun chemin dans l'entrée) ; période et
-   CVE issues de motifs stricts ; liens affichés seulement en http(s) ; `git push`
-   limité à `HEAD:gh-pages` dans le clone `SecDailyBrief-pages` (branche vérifiée).
+   CVE issues de motifs stricts ; liens affichés seulement en http(s) ; URL de webhook
+   Discord et jeton/conversation Telegram validés avant tout appel ; `git push` limité à
+   `HEAD:gh-pages` dans le clone `SecDailyBrief-pages` (branche vérifiée).
 5. **Persistance** : `state/publications.json` atomique (provisoire, fsync, `os.replace`),
    verrou mono-instance ; fichiers persistés : `state/…`, `site/…`, le clone
    `SecDailyBrief-pages`, et `…\-secrets\env.cmd` (hors dépôt).
 6. **Chemins d'échec** : intention notée avant l'appel ; `echec` distinct d'`incertain` ;
-   reprise Bluesky idempotente par clé ; X ne renvoie jamais après incertitude ; état
-   illisible = refus ; page non poussée → pas de post (le `quotidien` sort 1 et sera
-   relancé) ; échec d'alerte → clés non mémorisées.
+   reprise Bluesky idempotente par clé ; X, Discord et Telegram ne renvoient jamais
+   après incertitude ; état illisible = refus ; page non poussée → pas de post (le
+   `quotidien` sort 1 et sera relancé) ; échec d'alerte → clés non mémorisées.
 
 ## Ce qui reste à faire (19 décembre 2026, soir)
 
@@ -386,7 +405,7 @@ src/secdailybrief_social/
   lecture.py     rapport texte + stats.db + ssvc_cache → Candidat/Journee
   noms.py        noms courts (règles testées)
   selection.py   regroupement, score, plafond
-  redaction.py   faits, textes X/Bluesky en anglais, limites et dégradation
+  redaction.py   faits, textes X/Bluesky/Discord/Telegram en anglais, limites et dégradation
   page.py        page HTML autonome en anglais, assainissement du rapport et CSP + index
   alertes.py     clés d'alerte du moteur, majors du journal, post « 🚨 New Cybersecurity alerts »
   pages.py       publication vers la branche gh-pages (clone SecDailyBrief-pages)
@@ -396,11 +415,13 @@ src/secdailybrief_social/
   http_borne.py  requête HTTPS bornée, redirections refusées
   bluesky.py     client AT Protocol (facettes, putRecord par clé du jour)
   x_api.py       client X API v2 (POST /2/tweets)
+  discord_api.py client webhook Discord officiel (POST avec wait=true)
+  telegram.py    client Bot API Telegram (POST /sendMessage)
   erreurs.py     RefusDefinitif / IssueIncertaine
   cli.py         apercu · build · publier · alertes · quotidien
 outils/
   tache_quotidienne.cmd  tache_alertes.cmd  secrets.exemple.cmd
-   tests/           287 tests, page/CSP testée en navigateur sans sortie réseau
+   tests/           318 tests, page/CSP testée en navigateur sans sortie réseau
 docs/DECISIONS.md fiche de six questions, mesures, choix
 exemples/2026-12-19/ sortie anglaise générée le 19 décembre
 ```

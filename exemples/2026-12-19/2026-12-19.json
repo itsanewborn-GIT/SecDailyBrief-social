@@ -77,6 +77,22 @@
    "nb_elements": 3,
    "avec_cvss": false,
    "variante": "3/3 éléments, sans CVSS"
+  },
+  "discord": {
+   "texte": "Today: 92 critical alerts / 412. Infra risk:\n- Barracuda ESG: actively exploited, logs erasable (CVSS 9.8)\n- Mitel MiCollab/MiVoice: actively exploited (CVSS 9.9)\n- Langflow: automatable RCE\nDetails: https://itsanewborn-git.github.io/SecDailyBrief/social/2026-12-19.html\nCode: github.com/itsanewborn-GIT/SecDailyBrief",
+   "poids": 317,
+   "limite": 2000,
+   "nb_elements": 3,
+   "avec_cvss": true,
+   "variante": "complet"
+  },
+  "telegram": {
+   "texte": "Today: 92 critical alerts / 412. Infra risk:\n- Barracuda ESG: actively exploited, logs erasable (CVSS 9.8)\n- Mitel MiCollab/MiVoice: actively exploited (CVSS 9.9)\n- Langflow: automatable RCE\nDetails: https://itsanewborn-git.github.io/SecDailyBrief/social/2026-12-19.html\nCode: github.com/itsanewborn-GIT/SecDailyBrief",
+   "poids": 317,
+   "limite": 4096,
+   "nb_elements": 3,
+   "avec_cvss": true,
+   "variante": "complet"
   }
  }
 }
