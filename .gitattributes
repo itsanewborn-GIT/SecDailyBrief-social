@@ -1,0 +1,8 @@
+# Fins de ligne stables : les sorties et textes sont hashes ou comptes en caracteres.
+.gitattributes    text eol=lf
+*.py              text eol=lf
+*.md              text eol=lf
+*.txt             text eol=lf
+*.html            text eol=lf
+*.json            text eol=lf
+*.toml            text eol=lf

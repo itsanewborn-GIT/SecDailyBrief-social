@@ -1,0 +1,82 @@
+{
+ "date": "2026-12-19",
+ "compteurs": {
+  "total": 412,
+  "critiques": 92,
+  "importants": 151,
+  "cves": 205
+ },
+ "retenus": [
+  {
+   "nom": "Barracuda ESG",
+   "titre": "Barracuda email gateways are under attack again; this time, attackers can erase the logs",
+   "cvss": 9.8,
+   "epss": 0.77,
+   "sources": 5,
+   "exploitation_active": true,
+   "automatable": false,
+   "kev": true,
+   "ransomware": false,
+   "cves": [
+    "CVE-2026-111560"
+   ],
+   "lien": "https://www.csoonline.com/article/4263329/barracuda-email-gateways-are-under-attack-again-this-time-attackers-can-erase-the-logs.html",
+   "ttps": [
+    "T1566"
+   ]
+  },
+  {
+   "nom": "Mitel MiCollab/MiVoice",
+   "titre": "CVE-2026-146868: Mitel MiCollab and MiVoice",
+   "cvss": 9.9,
+   "epss": 0.03,
+   "sources": 3,
+   "exploitation_active": true,
+   "automatable": false,
+   "kev": true,
+   "ransomware": false,
+   "cves": [
+    "CVE-2026-146868",
+    "CVE-2026-146888"
+   ],
+   "lien": "https://nvd.nist.gov/vuln/detail/CVE-2026-146868",
+   "ttps": []
+  },
+  {
+   "nom": "Langflow",
+   "titre": "FLOWWEAVER Langflow CVE-2026-9198 RCE Exploit",
+   "cvss": null,
+   "epss": 0.71,
+   "sources": null,
+   "exploitation_active": true,
+   "automatable": true,
+   "kev": true,
+   "ransomware": false,
+   "cves": [
+    "CVE-2026-9198"
+   ],
+   "lien": "https://sploitus.com/exploit?id=9D837835-DA1A-51B6-8E08-1565E981E588&utm_source=rss&utm_medium=rss",
+   "ttps": [
+    "T1190"
+   ]
+  }
+ ],
+ "textes": {
+  "x": {
+   "texte": "Today: 92 critical alerts / 412. Infra risk:\n- Barracuda ESG: actively exploited, logs erasable (CVSS 9.8)\n- Mitel MiCollab/MiVoice: actively exploited (CVSS 9.9)\n- Langflow: automatable RCE\nDetails: https://itsanewborn-git.github.io/SecDailyBrief/social/2026-12-19.html\nCode: github.com/itsanewborn-GIT/SecDailyBrief",
+   "poids": 253,
+   "limite": 280,
+   "nb_elements": 3,
+   "avec_cvss": true,
+   "variante": "complet"
+  },
+  "bluesky": {
+   "texte": "Today: 92 critical alerts / 412. Infra risk:\n- Barracuda ESG: actively exploited, logs erasable\n- Mitel MiCollab/MiVoice: actively exploited\n- Langflow: automatable RCE\nDetails: https://itsanewborn-git.github.io/SecDailyBrief/social/2026-12-19.html\nCode: github.com/itsanewborn-GIT/SecDailyBrief",
+   "poids": 295,
+   "limite": 300,
+   "nb_elements": 3,
+   "avec_cvss": false,
+   "variante": "3/3 éléments, sans CVSS"
+  }
+ }
+}

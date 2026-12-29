@@ -1,0 +1,99 @@
+name: tests
+
+# CI minimale du depot social : tests hors reseau et ruff. Aucun secret, aucun envoi.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  pytest:
+    name: Tests (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-22.04, windows-2022]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - name: Installer le backend de build depuis son verrou
+        run: python -m pip install --require-hashes -r requirements-build.lock
+
+      - name: Installer les dependances de test depuis leur verrou
+        run: python -m pip install --require-hashes -r requirements-ci.lock
+
+      - name: Installer Chromium et ses dependances Linux
+        if: runner.os == 'Linux'
+        run: python -m playwright install --with-deps chromium
+
+      - name: Installer Chromium
+        if: runner.os == 'Windows'
+        run: python -m playwright install chromium
+
+      - name: Construire sans isolation PEP 517
+        run: python -m build --no-isolation
+
+      - name: Tests
+        run: python -m pytest -q
+
+      - name: Ruff
+        run: python -m ruff check src tests conftest.py
+
+  security:
+    name: Security tools (Linux)
+    runs-on: ubuntu-22.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - name: Installer les outils depuis le verrou haché
+        run: python -m pip install --require-hashes -r requirements-security.lock
+
+      - name: Bandit (src, tous les niveaux)
+        run: bandit --severity-level low --confidence-level low -r src
+
+      - name: OSV-Scanner v2.8.1 (tous les verrous)
+        shell: bash
+        run: |
+          set -euo pipefail
+          binary="$RUNNER_TEMP/osv-scanner"
+          curl --fail --location --silent --show-error --retry 3 \
+            --proto '=https' --tlsv1.2 \
+            --output "$binary" \
+            https://github.com/google/osv-scanner/releases/download/v2.8.1/osv-scanner_linux_amd64
+          printf '%s  %s\n' \
+            '57f5f728d1d2e5fe74c38e9e900d3ce707316b206360cfc3a798eb997d183b1f' \
+            "$binary" | sha256sum --check
+          chmod +x "$binary"
+          "$binary" --version
+          shopt -s nullglob
+          lockfiles=(requirements-*.lock)
+          if ((${#lockfiles[@]} == 0)); then
+            echo "Aucun verrou requirements-*.lock trouvé." >&2
+            exit 1
+          fi
+          osv_args=()
+          for lockfile in "${lockfiles[@]}"; do
+            textfile="$RUNNER_TEMP/$(basename "${lockfile%.lock}").txt"
+            cp "$lockfile" "$textfile"
+            osv_args+=(--lockfile "$textfile")
+          done
+          "$binary" scan source "${osv_args[@]}"

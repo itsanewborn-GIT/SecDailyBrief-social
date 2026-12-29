@@ -1,0 +1,208 @@
+"""Alertes immédiates en tête du HTML du jour, puis le rapport complet à la même URL."""
+from __future__ import annotations
+
+import json
+import re
+
+from secdailybrief_social import alertes, cli, lecture, page, pages
+
+
+def _ecrire(dossier, alertes_a_ecrire):
+    (dossier / "alertes_publiees.json").write_text(
+        json.dumps({"version": 1, "alertes": alertes_a_ecrire}), encoding="utf-8")
+
+
+def _entree(titre="CVE-2026-107811: nginxui nginx_ui", *, jour="2026-12-19",
+            heure="17:18:00", type_alerte="cyber", lien="https://example.org/avis",
+            resume=""):
+    return {
+        "id": "cve:CVE-2026-107811", "type": type_alerte,
+        "publiee_le": f"{jour}T{heure}+01:00", "titre": titre,
+        "resume": resume,
+        "source": "VulnCheck KEV", "score": 14 if type_alerte == "cyber" else None,
+        "gravite": "high", "cves": ["CVE-2026-107811"], "lien": lien,
+        "autres": [{"source": "The Hacker News", "lien": "https://example.org/autre"}],
+    }
+
+
+def _rapport_html(dossier):
+    (dossier / "archive" / "2026-12-19.html").write_text(
+        "<html><body><h1>Rapport archivé complet</h1></body></html>", encoding="utf-8")
+
+
+def test_lire_publiees_filtre_le_jour_trie_et_ecarte_les_formes_invalides(tmp_path):
+    _ecrire(tmp_path, [
+        _entree(heure="09:00:00", titre="Alerte ancienne"),
+        _entree(heure="17:00:00", titre="Alerte récente"),
+        _entree(jour="2026-12-18", titre="Autre jour"),
+        {**_entree(), "publiee_le": "pas une date"},
+        {**_entree(), "type": "inconnu"},
+        {**_entree(heure="12:00:00", titre="Forme valide mais liens interdits"),
+         "lien": "javascript:alert(1)", "cves": ["pas-un-cve"]},
+        "pas un objet",
+    ])
+
+    items = alertes.lire_publiees(tmp_path, "2026-12-19")
+
+    assert [a.titre for a in items] == ["Alerte récente", "Forme valide mais liens interdits",
+                                       "Alerte ancienne"]
+    assert items[0].score == 14 and items[0].gravite == "high"
+    assert items[1].lien is None and items[1].cves == ()
+    assert alertes.lire_publiees(tmp_path / "absent", "2026-12-19") == []
+
+
+def test_lire_publiees_lit_un_resume_court_et_borne_les_abus(tmp_path):
+    _ecrire(tmp_path, [
+        {**_entree(), "resume": "  Un   résumé\n court.  "},
+        {**_entree(heure="16:00:00"), "resume": "mot " * 200},
+        {**_entree(heure="15:00:00"), "resume": ["pas", "un", "texte"]},
+    ])
+    items = alertes.lire_publiees(tmp_path, "2026-12-19")
+    assert items[0].resume == "Un résumé court."
+    assert len(items[1].resume) <= alertes.RESUME_ALERTE_MAX
+    assert items[1].resume.endswith("…")
+    assert items[2].resume == ""
+
+
+def test_la_page_du_jour_montre_les_alertes_avant_le_rapport_complet(donnees_19):
+    journee = lecture.charger_journee(donnees_19, "2026-12-19")
+    _ecrire(donnees_19, [_entree(titre="<script>alert(1)</script> alerte",
+                                 lien="javascript:alert(1)",
+                                 resume="<b>Résumé</b> & concis.")])
+    items = alertes.lire_publiees(donnees_19, "2026-12-19")
+
+    sortie = page.produire_page(
+        journee, rapport_html="<h1>RAPPORT COMPLET</h1>", alertes=items)
+
+    assert 'id="alertes-immediates"' in sortie
+    assert "&lt;script&gt;alert(1)&lt;/script&gt; alerte" in sortie
+    assert "<script>alert(1)</script>" not in sortie
+    assert '<p class="resume-alerte">&lt;b&gt;Résumé&lt;/b&gt; &amp; concis.</p>' in sortie
+    assert sortie.index("Immediate alert · 17:18") < sortie.index("Résumé") < sortie.index(
+        'class="cves"')
+    assert "Immediate alert · 17:18" in sortie
+    assert "CVE-2026-107811" in sortie
+    assert 'id="alerte-CVE-2026-107811"' in sortie
+    assert "1 immediate alert(s) delivered today, latest at 17:18 (Europe/Brussels)" in sortie
+    assert sortie.index('id="alertes-immediates"') < sortie.index('id="risks"')
+    assert sortie.index('id="alertes-immediates"') < sortie.index('id="rapport-complet"')
+    assert "RAPPORT COMPLET" in sortie
+
+
+def test_sans_alerte_la_section_dit_explicitement_qu_il_n_y_en_a_pas(donnees_19):
+    journee = lecture.charger_journee(donnees_19, "2026-12-19")
+    sortie = page.produire_page(journee, alertes=[])
+    assert "Immediate alerts today" in sortie
+    assert "No immediate alert has been sent today." in sortie
+
+
+def test_avant_le_rapport_la_page_existe_deja_avec_les_alertes():
+    sortie = page.produire_page_alertes("2026-12-19", [])
+    assert "Cybersecurity alerts, 19 December 2026" in sortie
+    assert "No immediate alert has been sent today." in sortie
+    assert "will appear below on this same page" in sortie
+
+
+def test_build_met_aussi_les_alertes_dans_la_page_quotidienne(tmp_path, donnees_19, capsys):
+    _ecrire(donnees_19, [_entree(titre="Alerte immédiate visible")])
+    _rapport_html(donnees_19)
+    args = [
+        "--donnees", str(donnees_19), "--date", "2026-12-19",
+        "--etat", str(tmp_path / "state" / "publications.json"),
+        "--sortie", str(tmp_path / "site"), "build",
+    ]
+    assert cli.main(args) == 0
+    sortie = (tmp_path / "site" / "social" / "2026-12-19.html").read_text(encoding="utf-8")
+    assert "Alerte immédiate visible" in sortie
+    assert sortie.index("Alerte immédiate visible") < sortie.index('id="rapport-complet"')
+
+
+def test_le_passage_alertes_republie_la_page_meme_sans_nouvelle_alerte(
+    tmp_path, donnees_19, monkeypatch, capsys
+):
+    _ecrire(donnees_19, [_entree(titre="Alerte publiée par le moteur")])
+    _rapport_html(donnees_19)
+    (donnees_19 / "alertes_envoyees.json").write_text(
+        json.dumps(["https://old.example/article", "cve:CVE-2024-0000"]), encoding="utf-8")
+    for nom in ("SECD_SOCIAL_BLUESKY_IDENTIFIER", "SECD_SOCIAL_BLUESKY_APP_PASSWORD",
+                "SECD_SOCIAL_X_TOKEN"):
+        monkeypatch.delenv(nom, raising=False)
+    args = [
+        "--donnees", str(donnees_19), "--date", "2026-12-19",
+        "--etat", str(tmp_path / "state" / "publications.json"),
+        "--sortie", str(tmp_path / "site"), "alertes", "--sans-page",
+    ]
+
+    assert cli.main(args) == 0
+    sortie = (tmp_path / "site" / "social" / "2026-12-19.html").read_text(encoding="utf-8")
+    assert "Alerte publiée par le moteur" in sortie
+    assert 'id="rapport-complet"' in sortie
+    capsys.readouterr()
+    assert cli.main(args) == 0
+    assert "Aucune nouvelle alerte." in capsys.readouterr().out
+
+
+def test_alerte_avant_le_rapport_cree_une_page_alertes_seule(donnees_19, tmp_path, monkeypatch):
+    # Le 20 n'a pas encore de rapport : la page doit pourtant exister pour le lien de partage.
+    _ecrire(donnees_19, [_entree(jour="2026-12-20", titre="Alerte du matin")])
+    args = [
+        "--donnees", str(donnees_19), "--date", "2026-12-20",
+        "--etat", str(tmp_path / "state" / "publications.json"),
+        "--sortie", str(tmp_path / "site"), "alertes", "--sans-page",
+    ]
+    assert cli.main(args) == 0
+    sortie = (tmp_path / "site" / "social" / "2026-12-20.html").read_text(encoding="utf-8")
+    assert "Alerte du matin" in sortie
+    assert re.search(r"will appear below on this same page", sortie)
+
+
+def test_une_date_invalide_ne_permet_pas_d_ecrire_hors_du_dossier_de_sortie(
+    tmp_path, donnees_19, capsys
+):
+    cible = tmp_path / "victime-12-19.html"
+    args = [
+        "--donnees", str(donnees_19), "--date", str(tmp_path / "victime-12-19"),
+        "--etat", str(tmp_path / "state" / "publications.json"),
+        "--sortie", str(tmp_path / "site"), "alertes", "--sans-page",
+    ]
+    assert cli.main(args) == 2
+    assert not cible.exists()
+    assert "Date invalide" in capsys.readouterr().err
+
+
+def test_un_echec_de_publication_pages_bloque_posts_et_memorisation(
+    tmp_path, donnees_19, monkeypatch, capsys
+):
+    _rapport_html(donnees_19)
+    (donnees_19 / "alertes_envoyees.json").write_text(
+        json.dumps(["https://old.example/article", "cve:CVE-2024-0000"]), encoding="utf-8")
+    (donnees_19 / "journal.log").write_text(
+        "2026-12-19 17:18:00 INFO    major 14 [VulnCheck KEV] "
+        "CVE-2026-107811: nginxui nginx_ui\n", encoding="utf-8")
+    chemin_etat = tmp_path / "state" / "publications.json"
+    chemin_etat.parent.mkdir(parents=True)
+    chemin_etat.write_text(json.dumps(
+        {"version": 1, "journees": {}, "alertes_vues": ["cve:CVE-2024-0000"]}), encoding="utf-8")
+    avant = chemin_etat.read_text(encoding="utf-8")
+    _ajouter = json.loads((donnees_19 / "alertes_envoyees.json").read_text(encoding="utf-8"))
+    _ajouter.append("cve:CVE-2026-107811")
+    (donnees_19 / "alertes_envoyees.json").write_text(json.dumps(_ajouter), encoding="utf-8")
+    monkeypatch.setenv("SECD_SOCIAL_BLUESKY_IDENTIFIER", "moi.bsky.social")
+    monkeypatch.setenv("SECD_SOCIAL_BLUESKY_APP_PASSWORD", "mot-de-passe-app")
+    monkeypatch.delenv("SECD_SOCIAL_X_TOKEN", raising=False)
+    def page_en_echec(*args, **kwargs):
+        raise pages.ErreurPages("boom")
+
+    monkeypatch.setattr(cli.pages, "publier_page", page_en_echec)
+
+    def interdit(**kwargs):  # pragma: no cover
+        raise AssertionError("aucun post si la page n'est pas publiée")
+
+    monkeypatch.setattr(cli.bluesky, "publier", interdit)
+    args = [
+        "--donnees", str(donnees_19), "--date", "2026-12-19",
+        "--etat", str(chemin_etat), "--sortie", str(tmp_path / "site"), "alertes",
+    ]
+    assert cli.main(args) == 1
+    assert chemin_etat.read_text(encoding="utf-8") == avant
+    assert "aucun post" in capsys.readouterr().err

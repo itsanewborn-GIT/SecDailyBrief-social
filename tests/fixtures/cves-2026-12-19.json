@@ -1,0 +1,56 @@
+[
+ {
+  "cve": "CVE-2018-15957",
+  "epss": 0.27891,
+  "cvss": 9.8,
+  "kev": 0,
+  "ransomware": 0,
+  "produit": "adobe coldfusion",
+  "vue_le": "2026-12-18"
+ },
+ {
+  "cve": "CVE-2026-111560",
+  "epss": 0.66465,
+  "cvss": 7.2,
+  "kev": 0,
+  "ransomware": 0,
+  "produit": "barracuda email security gateway 300 firmware",
+  "vue_le": "2026-12-19"
+ },
+ {
+  "cve": "CVE-2026-146868",
+  "epss": null,
+  "cvss": 9.9,
+  "kev": 1,
+  "ransomware": 0,
+  "produit": null,
+  "vue_le": "2026-12-19"
+ },
+ {
+  "cve": "CVE-2026-146888",
+  "epss": null,
+  "cvss": 9.0,
+  "kev": 1,
+  "ransomware": 0,
+  "produit": null,
+  "vue_le": "2026-12-19"
+ },
+ {
+  "cve": "CVE-2026-151754",
+  "epss": 0.02296,
+  "cvss": 9.8,
+  "kev": 1,
+  "ransomware": 0,
+  "produit": "barracuda email security gateway 300 firmware",
+  "vue_le": "2026-12-18"
+ },
+ {
+  "cve": "CVE-2026-9198",
+  "epss": 0.70879,
+  "cvss": null,
+  "kev": 1,
+  "ransomware": 0,
+  "produit": null,
+  "vue_le": "2026-11-23"
+ }
+]

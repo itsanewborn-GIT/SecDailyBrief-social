@@ -1,0 +1,28 @@
+{
+ "CVE-2026-111560": {
+  "Exploitation": "active",
+  "Automatable": "no",
+  "Technical Impact": "total"
+ },
+ "CVE-2026-151754": {},
+ "CVE-2026-146868": {
+  "Exploitation": "active",
+  "Automatable": "no",
+  "Technical Impact": "total"
+ },
+ "CVE-2026-146888": {
+  "Exploitation": "active",
+  "Automatable": "no",
+  "Technical Impact": "total"
+ },
+ "CVE-2026-9198": {
+  "Exploitation": "active",
+  "Automatable": "yes",
+  "Technical Impact": "total"
+ },
+ "CVE-2018-15957": {
+  "Exploitation": "none",
+  "Automatable": "yes",
+  "Technical Impact": "total"
+ }
+}

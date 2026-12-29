@@ -1,0 +1,21 @@
+412 item(s) over 27 h · 67/199 sources active · 205 CVE · critical: 92 · important: 151 · CVE ransomware: 1 · cyberattacks recorded: 0 · IBM countries flagged: 13/29
+
+##### TOP PRIORITIES TODAY #####
+- 🔴 ⚔️ SSVC:active 💥 Barracuda email gateways are under attack again; this time, attackers can erase the logs [barracuda email security gateway 300 firmware · EPSS 77 % · CVSS 9.8 · 5 sources] [TTP T1566]
+  https://www.csoonline.com/article/4263329/barracuda-email-gateways-are-under-attack-again-this-time-attackers-can-erase-the-logs.html
+  NVD: https://nvd.nist.gov/vuln/detail/CVE-2026-111560 · Exploit-DB: https://www.exploit-db.com/search?cve=2026-111560 · GitHub: https://github.com/advisories?query=CVE-2026-111560
+- 🔴 ⚔️ SSVC:active 🤖 SSVC:automatable 🎯 💥 FLOWWEAVER Langflow CVE-2026-9198 RCE Exploit [EPSS 71 %] [TTP T1190]
+  https://sploitus.com/exploit?id=9D837835-DA1A-51B6-8E08-1565E981E588&utm_source=rss&utm_medium=rss
+  NVD: https://nvd.nist.gov/vuln/detail/CVE-2026-9198 · Exploit-DB: https://www.exploit-db.com/search?cve=2026-9198 · GitHub: https://github.com/advisories?query=CVE-2026-9198
+- 🔴 ⚔️ SSVC:active 💥 CVE-2026-146888: Mitel MiCollab [CVSS 9.0 · 3 sources]
+  https://nvd.nist.gov/vuln/detail/CVE-2026-146888
+  NVD: https://nvd.nist.gov/vuln/detail/CVE-2026-146888 · Exploit-DB: https://www.exploit-db.com/search?cve=2026-146888 · GitHub: https://github.com/advisories?query=CVE-2026-146888
+- 🔴 ⚔️ SSVC:active 💥 CVE-2026-146868: Mitel MiCollab and MiVoice [CVSS 9.9 · 3 sources]
+  https://nvd.nist.gov/vuln/detail/CVE-2026-146868
+  NVD: https://nvd.nist.gov/vuln/detail/CVE-2026-146868 · Exploit-DB: https://www.exploit-db.com/search?cve=2026-146868 · GitHub: https://github.com/advisories?query=CVE-2026-146868
+- 🔴 🤖 SSVC:automatable 🎯 💥 CVE-2018-15957: Adobe ColdFusion [adobe coldfusion · EPSS 28 % · CVSS 9.8]
+  https://nvd.nist.gov/vuln/detail/CVE-2018-15957
+  NVD: https://nvd.nist.gov/vuln/detail/CVE-2018-15957 · Exploit-DB: https://www.exploit-db.com/search?cve=2018-15957 · GitHub: https://github.com/advisories?query=CVE-2018-15957
+
+
+##### STILL RELEVANT #####
