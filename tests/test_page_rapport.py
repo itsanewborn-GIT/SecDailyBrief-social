@@ -167,12 +167,11 @@ def test_la_csp_autorise_style_inline_et_logos_mais_aucun_script():
             "https://itsanewborn-git.github.io/SecDailyBrief/social/logos/x.png",
             "https://itsanewborn-git.github.io/SecDailyBrief/social/logos/bluesky.png",
             "https://itsanewborn-git.github.io/SecDailyBrief/social/logos/telegram.png",
-            "https://itsanewborn-git.github.io/SecDailyBrief/social/logos/discord.png",
             "https://hormerty.github.io/SecDailyBrief/social/logos/x.png",
             "https://hormerty.github.io/SecDailyBrief/social/logos/bluesky.png",
             "https://hormerty.github.io/SecDailyBrief/social/logos/telegram.png",
-            "https://hormerty.github.io/SecDailyBrief/social/logos/discord.png",
         ))
+        assert "discord.png" not in directives["img-src"]
         assert directives["base-uri"] == "'none'"
         assert directives["form-action"] == "'none'"
         assert "*" not in metas[0]
