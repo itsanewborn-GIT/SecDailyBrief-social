@@ -222,7 +222,7 @@ plafond et jamais recopiés.
   `actively exploited` (choix de l'exemple validé).
 - `logs erasable` vient du titre source « attackers can erase the logs ».
 - Alertes (24 décembre, modèle X de l'utilisateur) : bandeau
-  `🚨 New Cybersecurity alerts`, puis jusqu'à ce qui tient sous la limite du réseau en
+  `🚨 New #Cybersecurity alerts`, puis jusqu'à ce qui tient sous la limite du réseau en
   lignes `- KEV CVE-…: mots-clés, known exploited, source, score` ; `+N more on the
   page` pour le surplus et `Details:` vers la page du jour avec ancre, pas vers
   l'article. Le texte source garde `https://` ; X peut masquer le schéma à l'affichage.

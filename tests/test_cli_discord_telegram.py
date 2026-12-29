@@ -262,7 +262,7 @@ def test_alertes_publiees_sur_discord_et_telegram_puis_non_repetees(
     assert cli.main(_args(tmp_path, donnees_19, "alertes")) == 0
     assert len(posts_discord) == 1 and len(posts_telegram) == 1
     for texte in (posts_discord[0], posts_telegram[0]):
-        assert texte.startswith("🚨 New Cybersecurity alerts")
+        assert texte.startswith("🚨 New #Cybersecurity alerts")
         assert "KEV CVE-2026-107811" in texte
         assert "Details: " in texte
     assert redaction.longueur_utf16(posts_discord[0]) <= redaction.LIMITE_DISCORD

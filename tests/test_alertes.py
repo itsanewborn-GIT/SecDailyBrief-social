@@ -132,7 +132,7 @@ def test_l_alerte_x_et_bluesky_sont_en_anglais_et_sous_la_limite():
     ):
         composition = alertes.composer_alerte(alerte, url, reseau)
         assert composition.texte.splitlines()[0] == alertes.ENTETE_ALERTES == (
-            "🚨 New Cybersecurity alerts")
+            "🚨 New #Cybersecurity alerts")
         assert composition.texte.splitlines()[1].startswith(
             "- KEV CVE-2026-107811: nginxui, nginx_ui, known exploited, "
         )
@@ -165,16 +165,16 @@ def test_le_post_x_du_bandeau_de_la_capture_respecte_le_plafond_strict():
         lot, url, "x", raccourcir=lambda u: "https://is.gd/aqoQ8h")
 
     capture = "\n".join([
-        "🚨 New Cybersecurity alerts",
+        "🚨 New #Cybersecurity alerts",
         "- KEV CVE-2026-136823: known exploited, VulnCheck KEV, score 19",
         "- KEV CVE-2026-156441: Quantum, CatDV, known exploited, CISA KEV",
         "- KEV CVE-2024-47533: cobblerd, cobbler, known exploited, VulnCheck KEV",
         "+1 more on the page",
         "Details: https://is.gd/aqoQ8h",
     ])
-    # La capture pèse 281 avec la règle twitter-text du dépôt (emoji=2, URL nue=23) :
+    # La capture pèse 282 avec la règle twitter-text du dépôt (emoji=2, URL nue=23) :
     # le composer strict à 280 garde deux lignes visibles et annonce les deux restantes.
-    assert redaction.poids_x(capture) == 281
+    assert redaction.poids_x(capture) == 282
     assert composition.nb_elements == 2
     assert composition.texte.splitlines()[-2:] == [
         "+2 more on the page", "Details: https://is.gd/aqoQ8h"]

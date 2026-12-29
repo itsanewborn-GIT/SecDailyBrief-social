@@ -90,7 +90,7 @@ def test_dry_run_montre_les_alertes_sans_rien_ecrire(tmp_path, donnees_19, capsy
     avant = (tmp_path / "state" / "publications.json").read_text(encoding="utf-8")
     assert cli.main(_args(tmp_path, donnees_19, "alertes", "--dry-run")) == 0
     sortie = capsys.readouterr().out
-    assert "🚨 New Cybersecurity alerts" in sortie and "KEV CVE-2026-107811: nginxui, nginx_ui" in sortie
+    assert "🚨 New #Cybersecurity alerts" in sortie and "KEV CVE-2026-107811: nginxui, nginx_ui" in sortie
     assert "[dry-run]" in sortie
     assert (tmp_path / "state" / "publications.json").read_text(encoding="utf-8") == avant
 
@@ -116,7 +116,7 @@ def test_nouvelle_alerte_publiee_puis_jamais_repetee(tmp_path, donnees_19, capsy
     etat = _etat(tmp_path)
     cle_alerte = "alerte-2026-12-19-CVE-2026-107811"
     assert appels[0]["jour"] == cle_alerte
-    assert appels[0]["texte"].startswith("🚨 New Cybersecurity alerts\n- KEV CVE-2026-107811: ")
+    assert appels[0]["texte"].startswith("🚨 New #Cybersecurity alerts\n- KEV CVE-2026-107811: ")
     entree = etat["journees"][cle_alerte]["bluesky"]
     assert entree["statut"] == "publie"
     assert "cve:CVE-2026-107811" in etat["alertes_vues"]

@@ -246,7 +246,7 @@ l'ancre de la première alerte du lot. S'il ne tient pas, le post annonce « +N 
 the page » et reste sous la limite du réseau :
 
 ```text
-🚨 New Cybersecurity alerts
+🚨 New #Cybersecurity alerts
 - KEV CVE-2026-107811: nginxui, nginx_ui, known exploited, VulnCheck KEV
 - CVE-2026-140457: Missing, Authentication, Critical, Functionality, Hitachi
 Details: https://is.gd/abcd
@@ -412,7 +412,7 @@ src/secdailybrief_social/
   selection.py   regroupement, score, plafond
   redaction.py   faits, textes X/Bluesky/Discord/Telegram en anglais, limites et dégradation
   page.py        page HTML autonome en anglais, assainissement du rapport et CSP + index
-  alertes.py     clés d'alerte du moteur, majors du journal, post « 🚨 New Cybersecurity alerts »
+  alertes.py     clés d'alerte du moteur, majors du journal, post « 🚨 New #Cybersecurity alerts »
   pages.py       publication vers la branche gh-pages (clone SecDailyBrief-pages)
   etat.py        état d'idempotence par jour/alerte et par réseau (+ alertes_vues)
   verrou.py      verrou mono-instance
