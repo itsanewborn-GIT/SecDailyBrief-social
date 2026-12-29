@@ -317,6 +317,15 @@ def _identifiants_telegram() -> tuple[str, str] | None:
     return None
 
 
+def _telegram_manquant() -> str | None:
+    """Variable Telegram absente lorsque l'autre est renseignée, sinon ``None``."""
+    jeton = os.environ.get("SECD_SOCIAL_TELEGRAM_TOKEN", "").strip()
+    chat = os.environ.get("SECD_SOCIAL_TELEGRAM_CHAT", "").strip()
+    if bool(jeton) == bool(chat):
+        return None
+    return "SECD_SOCIAL_TELEGRAM_CHAT" if jeton else "SECD_SOCIAL_TELEGRAM_TOKEN"
+
+
 def _reseaux_configures() -> list[str]:
     """Réseaux dont les variables d'environnement sont présentes (ordre stable)."""
     reseaux: list[str] = []
@@ -580,14 +589,23 @@ def _publier_sous_verrou(args, journee: Journee, composition: Composition, chemi
             file=sys.stderr,
         )
         return 2
-    if reseau == "telegram" and _identifiants_telegram() is None:
-        print(
-            "Telegram : variables SECD_SOCIAL_TELEGRAM_TOKEN et "
-            "SECD_SOCIAL_TELEGRAM_CHAT manquantes ; utilisez --dry-run pour un aperçu "
-            "sans réseau.",
-            file=sys.stderr,
-        )
-        return 2
+    if reseau == "telegram":
+        manquant = _telegram_manquant()
+        if manquant:
+            print(
+                f"Telegram : variable {manquant} manquante ; utilisez --dry-run pour "
+                "un aperçu sans réseau.",
+                file=sys.stderr,
+            )
+            return 2
+        if _identifiants_telegram() is None:
+            print(
+                "Telegram : variables SECD_SOCIAL_TELEGRAM_TOKEN et "
+                "SECD_SOCIAL_TELEGRAM_CHAT manquantes ; utilisez --dry-run pour un aperçu "
+                "sans réseau.",
+                file=sys.stderr,
+            )
+            return 2
 
     issue = _executer_publication(etat, chemin_etat, journee.date, reseau, composition)
     return 0 if issue in ("publie", "deja_publie") else 1
@@ -669,6 +687,14 @@ def _alertes_sous_verrou(args, chemin_etat: Path) -> int:
         jour = lecture.valider_date(jour)
     except lecture.JourneeIllisible as exc:
         print(f"Date invalide : {exc}", file=sys.stderr)
+        return 2
+    manquant = _telegram_manquant()
+    if manquant:
+        print(
+            f"Alertes refusées : {manquant} manquante pour Telegram ; configuration "
+            "partielle, aucune alerte n'est mémorisée.",
+            file=sys.stderr,
+        )
         return 2
     if not args.dry_run and not _rafraichir_page_alertes(args, jour):
         print("Page non publiée : aucun post ni mémorisation des clés.", file=sys.stderr)
@@ -793,6 +819,14 @@ def _alertes(args) -> int:
 
 
 def _quotidien(args) -> int:
+    manquant = _telegram_manquant()
+    if manquant:
+        print(
+            f"Quotidien refusé : {manquant} manquante pour Telegram ; configuration "
+            "partielle, aucune page ni aucun post.",
+            file=sys.stderr,
+        )
+        return 2
     jour = args.date or date_par_defaut()
     try:
         journee = lecture.charger_journee(args.donnees, jour)

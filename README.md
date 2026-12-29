@@ -28,7 +28,7 @@ documentation reste en français).
   Aucun envoi réel n'a été déclenché pour ces deux nouveaux canaux. Les deux tâches
   planifiées `SecDailyBrief-social-Jour` et `SecDailyBrief-social-Alerte` restent
   **Disabled**.
-- **336 tests**, `ruff` propre ; vérification CSP réelle dans Chromium et contrôle de
+- **341 tests**, `ruff` propre ; vérification CSP réelle dans Chromium et contrôle de
   conservation effectués le 29 décembre 2026.
 
 ## Ce que fait le dépôt
@@ -326,6 +326,11 @@ statut inconnu est refusé, jamais pris pour vide). La racine porte aussi `alert
 - L'intention `en_cours` est écrite (atomiquement) **avant** l'appel réseau. Un délai
   dépassé, une panne ou un 5xx laissent `incertain` ; une réponse 4xx explicite laisse
   `echec`. Un verrou mono-instance (`.lock`) protège l'état ; le `--dry-run` n'écrit rien.
+- **Configuration Telegram partielle** : si une seule des variables
+  `SECD_SOCIAL_TELEGRAM_TOKEN` et `SECD_SOCIAL_TELEGRAM_CHAT` est renseignée, `alertes`,
+  `quotidien` et `publier --reseau telegram` refusent avant toute écriture d'état. Les
+  alertes ne sont pas mémorisées et restent donc publiables après correction ; le message
+  nomme la variable réellement absente.
 
 ### Page GitHub Pages (`pages.py`)
 
@@ -421,7 +426,7 @@ src/secdailybrief_social/
   cli.py         apercu · build · publier · alertes · quotidien
 outils/
   tache_quotidienne.cmd  tache_alertes.cmd  secrets.exemple.cmd
-   tests/           336 tests, page/CSP testée en navigateur sans sortie réseau
+   tests/           341 tests, page/CSP testée en navigateur sans sortie réseau
 docs/DECISIONS.md fiche de six questions, mesures, choix
 exemples/2026-12-19/ sortie anglaise générée le 19 décembre
 ```

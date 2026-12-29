@@ -181,6 +181,25 @@ def test_publier_sans_configuration_refuse_avant_ecriture(
     assert not (tmp_path / "state" / "publications.json").exists()
 
 
+@pytest.mark.parametrize(
+    ("present", "absent", "valeur"),
+    [
+        ("SECD_SOCIAL_TELEGRAM_TOKEN", "SECD_SOCIAL_TELEGRAM_CHAT", JETON),
+        ("SECD_SOCIAL_TELEGRAM_CHAT", "SECD_SOCIAL_TELEGRAM_TOKEN", CHAT),
+    ],
+)
+def test_publier_telegram_nomme_la_seule_variable_manquante(
+    tmp_path, donnees_19, capsys, monkeypatch, present, absent, valeur
+):
+    _sans_reseaux(monkeypatch)
+    monkeypatch.setenv(present, valeur)
+    assert cli.main(_args(tmp_path, donnees_19, "publier", "--reseau", "telegram")) == 2
+    erreur = capsys.readouterr().err
+    assert absent in erreur
+    assert present not in erreur
+    assert not (tmp_path / "state" / "publications.json").exists()
+
+
 @pytest.mark.parametrize("reseau", ["discord", "telegram"])
 def test_issue_incertaine_discord_ou_telegram_interdit_le_renvoi_automatique(
     tmp_path, donnees_19, capsys, monkeypatch, reseau
@@ -289,6 +308,63 @@ def test_issue_incertaine_sur_une_alerte_discord_ou_telegram_ne_renvoie_pas(
     assert _etat(tmp_path)["journees"][CLE_ALERTE][reseau]["statut"] == "incertain"
     assert "cve:CVE-2026-107811" not in _etat(tmp_path)["alertes_vues"]
     assert "publication refusée" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize(
+    ("present", "absent", "valeur_presente", "valeur_absente"),
+    [
+        (
+            "SECD_SOCIAL_TELEGRAM_TOKEN",
+            "SECD_SOCIAL_TELEGRAM_CHAT",
+            JETON,
+            CHAT,
+        ),
+        (
+            "SECD_SOCIAL_TELEGRAM_CHAT",
+            "SECD_SOCIAL_TELEGRAM_TOKEN",
+            CHAT,
+            JETON,
+        ),
+    ],
+)
+def test_alerte_telegram_partielle_refusee_puis_publiee_apres_correction(
+    tmp_path, donnees_19, capsys, monkeypatch, present, absent, valeur_presente,
+    valeur_absente,
+):
+    _sans_reseaux(monkeypatch)
+    _preparer_alertes(donnees_19)
+    assert cli.main(_args(tmp_path, donnees_19, "alertes")) == 0  # amorçage
+    _ajouter_alerte(donnees_19)
+    monkeypatch.setenv(present, valeur_presente)
+    avant = _texte_etat(tmp_path)
+    assert cli.main(_args(tmp_path, donnees_19, "alertes")) == 2
+    assert absent in capsys.readouterr().err
+    assert _texte_etat(tmp_path) == avant
+    assert "cve:CVE-2026-107811" not in _etat(tmp_path)["alertes_vues"]
+
+    monkeypatch.setenv(absent, valeur_absente)
+    posts = []
+
+    def faux_publier(*, jeton, chat, texte):
+        posts.append((jeton, chat, texte))
+        return telegram.PublicationTelegram(message_id=301)
+
+    monkeypatch.setattr(cli.telegram, "publier", faux_publier)
+    assert cli.main(_args(tmp_path, donnees_19, "alertes")) == 0
+    assert len(posts) == 1
+    assert posts[0][:2] == (JETON, CHAT)
+    assert "cve:CVE-2026-107811" in _etat(tmp_path)["alertes_vues"]
+
+
+def test_quotidien_refuse_une_configuration_telegram_partielle_avant_ecriture(
+    tmp_path, donnees_19, capsys, monkeypatch
+):
+    _sans_reseaux(monkeypatch)
+    monkeypatch.setenv("SECD_SOCIAL_TELEGRAM_TOKEN", JETON)
+    assert cli.main(_args(tmp_path, donnees_19, "quotidien", "--sans-page")) == 2
+    assert "SECD_SOCIAL_TELEGRAM_CHAT" in capsys.readouterr().err
+    assert not (tmp_path / "state" / "publications.json").exists()
+    assert not (tmp_path / "site").exists()
 
 
 def test_alertes_dry_run_affiche_les_canaux_sans_ecrire(

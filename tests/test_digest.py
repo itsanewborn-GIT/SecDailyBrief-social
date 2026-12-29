@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from secdailybrief_social import cli, lecture
+from secdailybrief_social import cli, lecture, redaction
 from test_redaction import EXEMPLE_VALIDE
 
 FIXTURE = Path(__file__).parent / "fixtures" / "partage-2026-12-19.json"
@@ -35,6 +35,22 @@ def _avec_digest(donnees_19, digest=None, *, ensure_ascii=False) -> dict:
     return _digest() if digest is None else digest
 
 
+def _verifier_discord_et_telegram(compositions, journee):
+    """Les deux reseaux larges sont presents sur les chemins digest et repli."""
+    url = redaction.url_page(journee.date)
+    assert set(compositions) == {"x", "bluesky", "discord", "telegram"}
+    assert compositions["discord"] == redaction.texte_discord(journee, url)
+    assert compositions["telegram"] == redaction.texte_telegram(journee, url)
+    for reseau, limite in (
+        ("discord", redaction.LIMITE_DISCORD),
+        ("telegram", redaction.LIMITE_TELEGRAM),
+    ):
+        composition = compositions[reseau]
+        assert composition.poids == redaction.longueur_utf16(composition.texte)
+        assert composition.limite == limite
+        assert composition.poids <= limite
+
+
 def test_le_digest_du_moteur_donne_les_textes_du_19_decembre(donnees_19):
     _avec_digest(donnees_19)
     journee = lecture.charger_journee(donnees_19, "2026-12-19")
@@ -45,6 +61,7 @@ def test_le_digest_du_moteur_donne_les_textes_du_19_decembre(donnees_19):
     assert compositions["bluesky"].texte == BLUESKY
     assert compositions["bluesky"].poids == 295 and compositions["bluesky"].limite == 300
     assert "CVSS" not in compositions["bluesky"].texte
+    _verifier_discord_et_telegram(compositions, journee)
 
 
 def test_le_digest_donne_aussi_les_candidats_et_les_compteurs(donnees_19):
@@ -109,7 +126,7 @@ def test_digest_accepte_les_bornes_mesurees(donnees_19, reseau, texte, limite):
         ("bluesky", "b" * 301),
     ],
 )
-def test_digest_hors_borne_replie_les_deux_reseaux(donnees_19, reseau, texte):
+def test_digest_hors_borne_replie_les_quatre_reseaux(donnees_19, reseau, texte):
     digest = _digest()
     digest["textes"][reseau]["texte"] = texte
     digest["textes"][reseau]["poids"] = 0
@@ -124,6 +141,7 @@ def test_digest_hors_borne_replie_les_deux_reseaux(donnees_19, reseau, texte):
     assert compositions["bluesky"] == cli.redaction.texte_bluesky(
         journee, cli.redaction.url_page(journee.date)
     )
+    _verifier_discord_et_telegram(compositions, journee)
 
 
 @pytest.mark.parametrize(
@@ -147,7 +165,7 @@ def test_digest_hors_borne_replie_les_deux_reseaux(donnees_19, reseau, texte):
         ("x", "texte", " "),
     ],
 )
-def test_metadonnees_digest_invalides_replient_les_deux_reseaux(
+def test_metadonnees_digest_invalides_replient_les_quatre_reseaux(
     donnees_19, reseau, cle, valeur
 ):
     digest = _digest()
@@ -162,6 +180,7 @@ def test_metadonnees_digest_invalides_replient_les_deux_reseaux(
     assert compositions["bluesky"] == cli.redaction.texte_bluesky(
         journee, cli.redaction.url_page(journee.date)
     )
+    _verifier_discord_et_telegram(compositions, journee)
 
 
 def test_digest_invalide_un_bloc_si_une_cle_est_absente(donnees_19):
@@ -184,6 +203,7 @@ def test_digest_invalide_un_bloc_si_une_cle_est_absente(donnees_19):
     assert compositions["bluesky"] == cli.redaction.texte_bluesky(
         journee, cli.redaction.url_page(journee.date)
     )
+    _verifier_discord_et_telegram(compositions, journee)
 
 
 @pytest.mark.parametrize(
@@ -203,6 +223,7 @@ def test_digest_surrogate_isole_replie_sans_exception(donnees_19, reseau, cle, m
     assert compositions["bluesky"] == cli.redaction.texte_bluesky(
         journee, cli.redaction.url_page(journee.date)
     )
+    _verifier_discord_et_telegram(compositions, journee)
 
     def aucun_appel_reseau(**kwargs):
         raise AssertionError("aucun transport ne doit être tenté")

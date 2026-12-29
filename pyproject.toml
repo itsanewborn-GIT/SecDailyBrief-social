@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "secdailybrief-social"
 version = "1.0.0"
-description = "Post quotidien des failles prioritaires sur X et Bluesky, et page HTML du jour"
+description = "Post quotidien des failles prioritaires sur X, Bluesky, Discord et Telegram, et page HTML du jour"
 readme = "README.md"
 requires-python = ">=3.12"
 license = { text = "Apache-2.0" }

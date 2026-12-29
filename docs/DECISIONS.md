@@ -735,6 +735,10 @@ message Discord ou Telegram. Chaque client revérifie la limite avant le transpo
 
 - Une configuration absente est refusée par la CLI (code 2) avant toute écriture d'état.
   Une destination invalide est un refus définitif (`echec`), retentable après correction.
+- Une configuration **Telegram partielle** (une seule des deux variables) est refusée avant
+  toute écriture d'état pour `alertes`, `quotidien` et `publier --reseau telegram`. Les
+  clés d'alerte ne sont pas mémorisées ; elles restent publiables après correction, et le
+  message nomme la variable manquante.
 - Un refus 4xx laisse `echec` ; une panne de transport, un 5xx ou une réponse illisible
   après envoi laisse `incertain` et interdit le renvoi automatique.
 - Les alertes suivent le même chemin que X : un canal en échec ou incertain laisse les
@@ -744,7 +748,7 @@ message Discord ou Telegram. Chaque client revérifie la limite avant le transpo
 
 ### Vérification
 
-La suite sociale complète passe : **336 tests**, Ruff vert. Les tests dédiés couvrent la
+La suite sociale complète passe : **341 tests**, Ruff vert. Les tests dédiés couvrent la
 validation des URL et jetons, les limites UTF-16, les secrets absents de l'état et des
 erreurs, les issues incertaines sans renvoi, les lots d'alertes et le quotidien sur les
 deux canaux.
