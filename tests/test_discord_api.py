@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from http.client import IncompleteRead
 
 import pytest
 
@@ -102,8 +103,28 @@ def test_reponse_200_sans_identifiant_est_incertaine():
         discord_api.publier(webhook=WEBHOOK, texte=TEXTE, transport=transport)
 
 
+@pytest.mark.parametrize(
+    "identifiant", ["abc", "12\n34", "1" * 21, "\ud800", "", None, 12]
+)
+def test_identifiant_discord_non_numerique_ou_hors_bornes_est_incertain(identifiant):
+    transport = TransportFactice(
+        [Reponse(200, json.dumps({"id": identifiant}).encode("utf-8"))]
+    )
+    with pytest.raises(IssueIncertaine, match="identifiant"):
+        discord_api.publier(webhook=WEBHOOK, texte=TEXTE, transport=transport)
+
+
 def test_reponse_200_illisible_apres_envoi_est_incertaine():
     transport = TransportFactice([Reponse(200, b"{pas du json")])
+    with pytest.raises(IssueIncertaine):
+        discord_api.publier(webhook=WEBHOOK, texte=TEXTE, transport=transport)
+
+
+@pytest.mark.parametrize(
+    "erreur", [IncompleteRead(b""), ValueError("transport"), OSError("transport")]
+)
+def test_erreur_de_transport_brute_est_incertaine(erreur):
+    transport = TransportFactice([erreur])
     with pytest.raises(IssueIncertaine):
         discord_api.publier(webhook=WEBHOOK, texte=TEXTE, transport=transport)
 

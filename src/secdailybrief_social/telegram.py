@@ -11,6 +11,7 @@ automatique. Un refus 4xx est définitif.
 
 from __future__ import annotations
 
+import http.client
 import json
 import re
 from dataclasses import dataclass
@@ -70,7 +71,12 @@ def publier(
             corps=charge,
             en_tetes={"Content-Type": "application/json", "Accept": "application/json"},
         )
-    except http_borne.ErreurReseau as exc:
+    except (
+        http_borne.ErreurReseau,
+        http.client.HTTPException,
+        OSError,
+        ValueError,
+    ) as exc:
         raise IssueIncertaine(f"Telegram : {type(exc).__name__}") from exc
     if 400 <= reponse.statut < 500:
         raise RefusDefinitif(f"Telegram : HTTP {reponse.statut}")
@@ -84,8 +90,8 @@ def publier(
         raise IssueIncertaine("Telegram : réponse sans confirmation d'envoi")
     message = resultat.get("result")
     message_id = message.get("message_id") if isinstance(message, dict) else None
-    if type(message_id) is not int:
-        raise IssueIncertaine("Telegram : réponse sans identifiant de message")
+    if type(message_id) is not int or not 1 <= message_id <= 2**63 - 1:
+        raise IssueIncertaine("Telegram : réponse sans identifiant de message valide")
     return PublicationTelegram(message_id=message_id)
 
 

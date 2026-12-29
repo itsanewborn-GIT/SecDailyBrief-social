@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from http.client import IncompleteRead
 
 import pytest
 
@@ -96,6 +97,24 @@ def test_telegram_reponse_200_sans_confirmation_ni_identifiant_est_incertaine():
         transport = TransportFactice([Reponse(200, corps)])
         with pytest.raises(IssueIncertaine):
             telegram.publier(jeton=JETON, chat=CHAT, texte=TEXTE, transport=transport)
+
+
+@pytest.mark.parametrize("message_id", [-1, 0, 2**63, True, "88"])
+def test_telegram_message_id_hors_bornes_ou_mal_type_est_incertain(message_id):
+    transport = TransportFactice(
+        [Reponse(200, json.dumps({"ok": True, "result": {"message_id": message_id}}).encode())]
+    )
+    with pytest.raises(IssueIncertaine, match="identifiant"):
+        telegram.publier(jeton=JETON, chat=CHAT, texte=TEXTE, transport=transport)
+
+
+@pytest.mark.parametrize(
+    "erreur", [IncompleteRead(b""), ValueError("transport"), OSError("transport")]
+)
+def test_erreur_de_transport_brute_est_incertaine(erreur):
+    transport = TransportFactice([erreur])
+    with pytest.raises(IssueIncertaine):
+        telegram.publier(jeton=JETON, chat=CHAT, texte=TEXTE, transport=transport)
 
 
 def test_telegram_texte_vide_ou_trop_long_refuse_avant_transport():

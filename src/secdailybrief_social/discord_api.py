@@ -12,6 +12,7 @@ laisse donc l'issue incertaine : l'état social interdit le renvoi automatique. 
 
 from __future__ import annotations
 
+import http.client
 import json
 import re
 from dataclasses import dataclass
@@ -21,6 +22,7 @@ from . import http_borne, redaction
 from .erreurs import IssueIncertaine, RefusDefinitif
 
 _CHEMIN_WEBHOOK = re.compile(r"^/api/webhooks/[0-9]{5,32}/[A-Za-z0-9_-]{20,200}$")
+_ID_MESSAGE = re.compile(r"^[0-9]{1,20}$")
 
 
 @dataclass(frozen=True)
@@ -79,7 +81,12 @@ def publier(*, webhook: str, texte: str, transport=http_borne.requete) -> Public
             corps=charge,
             en_tetes={"Content-Type": "application/json", "Accept": "application/json"},
         )
-    except http_borne.ErreurReseau as exc:
+    except (
+        http_borne.ErreurReseau,
+        http.client.HTTPException,
+        OSError,
+        ValueError,
+    ) as exc:
         raise IssueIncertaine(f"Discord : {type(exc).__name__}") from exc
     if reponse.statut == 204:
         return PublicationDiscord(id="")
@@ -92,8 +99,8 @@ def publier(*, webhook: str, texte: str, transport=http_borne.requete) -> Public
     except (UnicodeDecodeError, ValueError) as exc:
         raise IssueIncertaine("Discord : réponse illisible après envoi") from exc
     identifiant = resultat.get("id") if isinstance(resultat, dict) else None
-    if not isinstance(identifiant, str) or not identifiant:
-        raise IssueIncertaine("Discord : réponse sans identifiant de message")
+    if not isinstance(identifiant, str) or not _ID_MESSAGE.fullmatch(identifiant):
+        raise IssueIncertaine("Discord : réponse sans identifiant de message valide")
     return PublicationDiscord(id=identifiant)
 
 

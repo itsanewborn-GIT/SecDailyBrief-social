@@ -28,7 +28,7 @@ documentation reste en français).
   Aucun envoi réel n'a été déclenché pour ces deux nouveaux canaux. Les deux tâches
   planifiées `SecDailyBrief-social-Jour` et `SecDailyBrief-social-Alerte` restent
   **Disabled**.
-- **318 tests**, `ruff` propre ; vérification CSP réelle dans Chromium et contrôle de
+- **336 tests**, `ruff` propre ; vérification CSP réelle dans Chromium et contrôle de
   conservation effectués le 29 décembre 2026.
 
 ## Ce que fait le dépôt
@@ -421,7 +421,7 @@ src/secdailybrief_social/
   cli.py         apercu · build · publier · alertes · quotidien
 outils/
   tache_quotidienne.cmd  tache_alertes.cmd  secrets.exemple.cmd
-   tests/           318 tests, page/CSP testée en navigateur sans sortie réseau
+   tests/           336 tests, page/CSP testée en navigateur sans sortie réseau
 docs/DECISIONS.md fiche de six questions, mesures, choix
 exemples/2026-12-19/ sortie anglaise générée le 19 décembre
 ```

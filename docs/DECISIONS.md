@@ -744,7 +744,7 @@ message Discord ou Telegram. Chaque client revérifie la limite avant le transpo
 
 ### Vérification
 
-La suite sociale complète passe : **318 tests**, Ruff vert. Les tests dédiés couvrent la
+La suite sociale complète passe : **336 tests**, Ruff vert. Les tests dédiés couvrent la
 validation des URL et jetons, les limites UTF-16, les secrets absents de l'état et des
 erreurs, les issues incertaines sans renvoi, les lots d'alertes et le quotidien sur les
 deux canaux.
