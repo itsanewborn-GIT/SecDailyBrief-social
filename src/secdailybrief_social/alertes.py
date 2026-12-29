@@ -4,7 +4,7 @@ Le moteur, en mode ``--alerte`` (désormais toutes les heures), ajoute à
 ``<données>/alertes_envoyees.json`` les clés de ce qu'il vient d'alerter : le lien de
 l'article, ceux de « also covered », et ``cve:<id>``. On compare cette liste aux clés
 déjà vues (état social, ``alertes_vues``) : chaque ``cve:`` nouveau devient un post
-anglais « 🚨 New Cybersecurity alerts » suivi de lignes compactes.
+anglais « 🚨 New #Cybersecurity alerts » suivi de lignes compactes.
 
 Le titre, la source et le score sont relus dans la ligne ``major`` que le moteur écrit
 dans ``journal.log`` au même passage (retrouvée par l'identifiant CVE). Cette ligne est
@@ -34,7 +34,7 @@ _CVE_LONGUEUR_MAX = 32
 _RE_ID_ALERTE = re.compile(r"\b(?:WID-SEC-[A-Za-z0-9-]+|GHSA-[a-z0-9-]+)\b", re.IGNORECASE)
 _RE_MOT_ALERTE = re.compile(r"[A-Za-zÀ-ÖØ-öø-ÿ0-9][A-Za-zÀ-ÖØ-öø-ÿ0-9_.+/-]*")
 _RE_LIEN_ISGD = re.compile(r"^https://is\.gd/[A-Za-z0-9_-]{4,32}$")
-ENTETE_ALERTES = "🚨 New Cybersecurity alerts"
+ENTETE_ALERTES = "🚨 New #Cybersecurity alerts"
 _ALERT_MOTS_VIDES = frozenset("""
 a an the and or for to of in on with from by as at into through than then also more most
 such not no if while which who whom whose what where how when could can may might will would
