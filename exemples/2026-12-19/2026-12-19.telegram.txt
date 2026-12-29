@@ -1,0 +1,6 @@
+Today: 92 critical alerts / 412. Infra risk:
+- Barracuda ESG: actively exploited, logs erasable (CVSS 9.8)
+- Mitel MiCollab/MiVoice: actively exploited (CVSS 9.9)
+- Langflow: automatable RCE
+Details: https://itsanewborn-git.github.io/SecDailyBrief/social/2026-12-19.html
+Code: github.com/itsanewborn-GIT/SecDailyBrief

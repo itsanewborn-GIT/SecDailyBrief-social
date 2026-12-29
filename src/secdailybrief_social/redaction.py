@@ -1,4 +1,4 @@
-"""Rédaction du post quotidien pour X (280 pondérés) et Bluesky (300 caractères).
+"""Rédaction du post quotidien pour X, Bluesky, Discord et Telegram.
 
 Les textes publiés sont **en anglais** (décision de l'utilisateur du 19 décembre 2026 :
 toucher plus de monde). Le code et la documentation restent en français.
@@ -9,6 +9,8 @@ toucher plus de monde). Le code et la documentation restent en français.
 - Bluesky utilise une mesure NFC locale qui ignore les marques combinantes. Elle
   n'implémente pas entièrement UAX #29 : les séquences combinantes atypiques sont hors
   garantie, et cette mesure ne prétend pas reproduire le comptage du PDS.
+- Discord (2 000) et Telegram (4 096) sont mesurés en unités UTF-16, de façon
+  conservatrice : un caractère hors plan de base compte deux unités.
 
 La limite locale mesurée n'est jamais franchie : on retire d'abord les mentions CVSS
 (détail), puis un élément à la fois, jusqu'à ce que le texte tienne. La page HTML, elle,
@@ -25,6 +27,8 @@ from .modele import Candidat, Composition, Journee
 
 LIMITE_X = 280
 LIMITE_BLUESKY = 300
+LIMITE_DISCORD = 2000
+LIMITE_TELEGRAM = 4096
 POIDS_URL_X = 23
 
 URL_PAGE = "https://itsanewborn-git.github.io/SecDailyBrief/social/{jour}.html"
@@ -76,6 +80,10 @@ def mesure_limite(reseau: str) -> tuple[Callable[[str], int], int]:
         return poids_x, LIMITE_X
     if reseau == "bluesky":
         return longueur_bluesky, LIMITE_BLUESKY
+    if reseau == "discord":
+        return longueur_utf16, LIMITE_DISCORD
+    if reseau == "telegram":
+        return longueur_utf16, LIMITE_TELEGRAM
     raise ValueError(f"réseau inconnu : {reseau!r}")
 
 
@@ -86,6 +94,11 @@ def longueur_bluesky(texte: str) -> int:
     reproduction du comptage effectué par le PDS Bluesky.
     """
     return sum(1 for c in unicodedata.normalize("NFC", texte) if not unicodedata.combining(c))
+
+
+def longueur_utf16(texte: str) -> int:
+    """Nombre d'unités UTF-16, mesure conservatrice des messages Discord et Telegram."""
+    return len(texte.encode("utf-16-le", errors="surrogatepass")) // 2
 
 
 def _evoque_rce(candidat: Candidat) -> bool:
@@ -177,6 +190,16 @@ def texte_x(journee: Journee, url_page: str) -> Composition:
 def texte_bluesky(journee: Journee, url_page: str) -> Composition:
     """Compose le texte Bluesky du jour, garanti ≤ 300 caractères."""
     return _composer(journee, url_page, LIMITE_BLUESKY, longueur_bluesky)
+
+
+def texte_discord(journee: Journee, url_page: str) -> Composition:
+    """Compose le texte Discord du jour, garanti ≤ 2 000 unités UTF-16."""
+    return _composer(journee, url_page, LIMITE_DISCORD, longueur_utf16)
+
+
+def texte_telegram(journee: Journee, url_page: str) -> Composition:
+    """Compose le texte Telegram du jour, garanti ≤ 4 096 unités UTF-16."""
+    return _composer(journee, url_page, LIMITE_TELEGRAM, longueur_utf16)
 
 
 def url_page(jour: str) -> str:
