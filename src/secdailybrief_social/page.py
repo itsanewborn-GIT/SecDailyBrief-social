@@ -533,12 +533,11 @@ def est_page_alertes(contenu: str) -> bool:
     Une page complète qui citerait par hasard le texte d'attente reste distinguée par les
     titres de son rapport (``Risks to watch`` et ``Method``).
     """
-    if MARQUEUR_PAGE_ALERTES in contenu:
-        return True
+    if _MARQUEUR_RAPPORT_RISQUES in contenu or _MARQUEUR_RAPPORT_METHODE in contenu:
+        return False
     return (
-        _ANCIEN_MARQUEUR_PAGE_ALERTES in contenu
-        and _MARQUEUR_RAPPORT_RISQUES not in contenu
-        and _MARQUEUR_RAPPORT_METHODE not in contenu
+        MARQUEUR_PAGE_ALERTES in contenu
+        or _ANCIEN_MARQUEUR_PAGE_ALERTES in contenu
     )
 
 

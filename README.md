@@ -28,7 +28,7 @@ documentation reste en français).
   Aucun envoi réel n'a été déclenché pour ces deux nouveaux canaux. Les deux tâches
   planifiées `SecDailyBrief-social-Jour` et `SecDailyBrief-social-Alerte` restent
   **Disabled** ; la tâche de page seule ajoutée le 30 décembre est décrite ci-dessous.
-- **356 tests**, `ruff` propre ; vérification CSP réelle dans Chromium et contrôle de
+- **357 tests**, `ruff` propre ; vérification CSP réelle dans Chromium et contrôle de
   conservation effectués avec la suite du 30 décembre 2026.
 
 ## Publication automatique des pages (30 décembre 2026)
@@ -467,7 +467,7 @@ src/secdailybrief_social/
   cli.py         apercu · build · pages · publier · alertes · quotidien
 outils/
   tache_quotidienne.cmd  tache_alertes.cmd  tache_pages.cmd  secrets.exemple.cmd
-   tests/           356 tests, page/CSP testée en navigateur sans sortie réseau
+   tests/           357 tests, page/CSP testée en navigateur sans sortie réseau
 docs/DECISIONS.md fiche de six questions, mesures, choix
 exemples/2026-12-19/ sortie anglaise générée le 19 décembre
 ```

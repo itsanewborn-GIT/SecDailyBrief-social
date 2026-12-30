@@ -426,6 +426,23 @@ def test_la_page_complete_reste_conservee_si_le_rapport_cite_le_texte_d_attente(
     assert chemin.read_text(encoding="utf-8") == avant
 
 
+def test_est_page_alertes_distingue_alerte_complet_et_heritage():
+    heritage = (
+        '<!doctype html><html lang="en"><body>'
+        '<p class="note">The full daily report of the day will appear below on this same page '
+        "once it is published. Keep this link: it is updated in place.</p>"
+        "</body></html>"
+    )
+    assert page.est_page_alertes(heritage)
+    assert page.est_page_alertes(page.MARQUEUR_PAGE_ALERTES)
+    assert not page.est_page_alertes(
+        page.MARQUEUR_PAGE_ALERTES + '<h2 id="risks">Risks to watch</h2>'
+    )
+    assert not page.est_page_alertes(
+        page.MARQUEUR_PAGE_ALERTES + "<h2>Method</h2>"
+    )
+
+
 def test_une_page_locale_non_utf8_ne_bloque_pas_la_commande(donnees_19, tmp_path):
     chemin = tmp_path / "site" / "social" / "2026-12-20.html"
     chemin.parent.mkdir(parents=True)
@@ -443,21 +460,24 @@ def test_une_page_locale_non_utf8_ne_bloque_pas_la_commande(donnees_19, tmp_path
 def test_une_page_d_alerte_heritee_est_regeneree_avec_les_nouvelles_alertes(
     donnees_19, tmp_path
 ):
-    ancienne = _entree(jour="2026-12-20", titre="Alerte initiale", heure="17:00:00")
+    heritage = (
+        '<!doctype html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n'
+        "<title>Cybersecurity alerts</title>\n</head>\n<body>\n<main>\n"
+        '<p class="note">No immediate alert has been sent today.</p>\n'
+        '<section id="rapport-complet">\n<h2>Full report of the day</h2>\n'
+        '<p class="note">The full daily report of the day will appear below on this same page '
+        "once it is published. Keep this link: it is updated in place.</p>\n"
+        "</section>\n</main>\n</body>\n</html>\n"
+    )
     nouvelle = {
         **_entree(jour="2026-12-20", titre="Nouvelle alerte", heure="18:00:00"),
         "id": "cve:CVE-2026-999001",
         "cves": ["CVE-2026-999001"],
     }
-    _ecrire(donnees_19, [ancienne])
-    items = alertes.lire_publiees(donnees_19, "2026-12-20")
-    heritage = page.produire_page_alertes("2026-12-20", items).replace(
-        page.MARQUEUR_PAGE_ALERTES, ""
-    )
     site = tmp_path / "site" / "social"
     site.mkdir(parents=True)
     (site / "2026-12-20.html").write_text(heritage, encoding="utf-8")
-    _ecrire(donnees_19, [nouvelle, ancienne])
+    _ecrire(donnees_19, [nouvelle])
     args = [
         "--donnees", str(donnees_19), "--date", "2026-12-20",
         "--etat", str(tmp_path / "state" / "publications.json"),
