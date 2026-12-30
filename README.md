@@ -28,7 +28,7 @@ documentation reste en français).
   Aucun envoi réel n'a été déclenché pour ces deux nouveaux canaux. Les deux tâches
   planifiées `SecDailyBrief-social-Jour` et `SecDailyBrief-social-Alerte` restent
   **Disabled** ; la tâche de page seule ajoutée le 30 décembre est décrite ci-dessous.
-- **355 tests**, `ruff` propre ; vérification CSP réelle dans Chromium et contrôle de
+- **356 tests**, `ruff` propre ; vérification CSP réelle dans Chromium et contrôle de
   conservation effectués avec la suite du 30 décembre 2026.
 
 ## Publication automatique des pages (30 décembre 2026)
@@ -46,7 +46,8 @@ documentation reste en français).
   elle crée la page autonome des alertes. Sans alerte, rapport ou page existante, elle
   ne crée rien. Si le rapport devient illisible, une page complète déjà présente est
   conservée telle quelle, puis l'index et la publication suivent ; elle n'est pas
-  remplacée par la page d'annonce des alertes.
+  remplacée par la page d'annonce des alertes. Les pages d'annonce de l'ancien format
+  sont reconnues et régénérées avec les alertes courantes.
 - **Index complet.** Les dates de l'index sont l'union des pages du dossier local et de
   celles déjà présentes dans `social/` du clone `gh-pages` : un dossier local incomplet
   ne rétrécit plus l'index. Les noms de fichiers qui ne sont pas de vraies dates
@@ -466,7 +467,7 @@ src/secdailybrief_social/
   cli.py         apercu · build · pages · publier · alertes · quotidien
 outils/
   tache_quotidienne.cmd  tache_alertes.cmd  tache_pages.cmd  secrets.exemple.cmd
-   tests/           355 tests, page/CSP testée en navigateur sans sortie réseau
+   tests/           356 tests, page/CSP testée en navigateur sans sortie réseau
 docs/DECISIONS.md fiche de six questions, mesures, choix
 exemples/2026-12-19/ sortie anglaise générée le 19 décembre
 ```

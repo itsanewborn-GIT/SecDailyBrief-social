@@ -381,16 +381,24 @@ def test_la_page_complete_conservee_est_encore_publiee(
     chemin = tmp_path / "site" / "social" / "2026-12-19.html"
     avant = chemin.read_text(encoding="utf-8")
     (donnees_19 / "archive" / "2026-12-19.txt").unlink()
+    (tmp_path / "pages" / "social").mkdir(parents=True)
+    (tmp_path / "pages" / "social" / "2026-12-18.html").write_text(
+        "<html>page distante</html>\n", encoding="utf-8")
     appels = []
+    index_publies = []
 
     def publier(*arguments, **kwargs):
         appels.append(arguments)
+        index_publies.append(
+            (tmp_path / "site" / "social" / "index.html").read_text(encoding="utf-8"))
         return "publiée"
 
     monkeypatch.setattr(cli.pages, "publier_page", publier)
     assert cli.main([*args, "pages"]) == 0
     assert appels
     assert chemin.read_text(encoding="utf-8") == avant
+    assert "./2026-12-18.html" in index_publies[0]
+    assert "./2026-12-19.html" in index_publies[0]
 
 
 def test_la_page_complete_reste_conservee_si_le_rapport_cite_le_texte_d_attente(
@@ -430,3 +438,33 @@ def test_une_page_locale_non_utf8_ne_bloque_pas_la_commande(donnees_19, tmp_path
     ]
     assert cli.main(args) == 0
     assert "Full report of the day" in chemin.read_text(encoding="utf-8")
+
+
+def test_une_page_d_alerte_heritee_est_regeneree_avec_les_nouvelles_alertes(
+    donnees_19, tmp_path
+):
+    ancienne = _entree(jour="2026-12-20", titre="Alerte initiale", heure="17:00:00")
+    nouvelle = {
+        **_entree(jour="2026-12-20", titre="Nouvelle alerte", heure="18:00:00"),
+        "id": "cve:CVE-2026-999001",
+        "cves": ["CVE-2026-999001"],
+    }
+    _ecrire(donnees_19, [ancienne])
+    items = alertes.lire_publiees(donnees_19, "2026-12-20")
+    heritage = page.produire_page_alertes("2026-12-20", items).replace(
+        page.MARQUEUR_PAGE_ALERTES, ""
+    )
+    site = tmp_path / "site" / "social"
+    site.mkdir(parents=True)
+    (site / "2026-12-20.html").write_text(heritage, encoding="utf-8")
+    _ecrire(donnees_19, [nouvelle, ancienne])
+    args = [
+        "--donnees", str(donnees_19), "--date", "2026-12-20",
+        "--etat", str(tmp_path / "state" / "publications.json"),
+        "--sortie", str(tmp_path / "site"),
+        "--pages", str(tmp_path / "pages"), "pages", "--sans-page",
+    ]
+    assert cli.main(args) == 0
+    sortie = (site / "2026-12-20.html").read_text(encoding="utf-8")
+    assert "Nouvelle alerte" in sortie
+    assert page.MARQUEUR_PAGE_ALERTES in sortie

@@ -658,7 +658,7 @@ def _rafraichir_page_alertes(args, jour: str) -> bool:
                 existant = cible.read_text(encoding="utf-8")
             except (OSError, UnicodeDecodeError):
                 existant = None
-            if existant is not None and page.MARQUEUR_PAGE_ALERTES not in existant:
+            if existant is not None and not page.est_page_alertes(existant):
                 print(f"Rapport du {jour} illisible : page complète existante conservée.")
                 reecrire = False
         if reecrire:

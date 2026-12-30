@@ -121,12 +121,7 @@ def _synchroniser(depot: Path) -> bool:
         raise ErreurPages(f"git rev-parse origin/{NOM_BRANCHE} : {_resume(distante)}")
     if tete.stdout.strip() == distante.stdout.strip():
         return False
-    en_avance = _git(
-        depot, "rev-list", "--count", f"refs/remotes/origin/{NOM_BRANCHE}..HEAD"
-    )
-    if en_avance.returncode != 0:
-        raise ErreurPages(f"git rev-list : {_resume(en_avance)}")
-    if en_avance.stdout.strip() != "0":
+    if _a_des_commits_a_pousser(depot):
         return False
     ff = _git(depot, "merge", "--ff-only", "-q", f"refs/remotes/origin/{NOM_BRANCHE}")
     if ff.returncode != 0:

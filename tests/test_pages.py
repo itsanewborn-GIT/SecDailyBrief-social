@@ -38,8 +38,7 @@ def _site(tmp_path):
     site = tmp_path / "site" / "social"
     site.mkdir(parents=True)
     (site / "2026-12-19.html").write_text("<html>page</html>\n", encoding="utf-8")
-    (site / "index.html").write_text(
-        page.produire_index(["2026-12-19"]), encoding="utf-8")
+    (site / "index.html").write_text("<html>index</html>\n", encoding="utf-8")
     return tmp_path / "site"
 
 
@@ -195,6 +194,8 @@ def test_un_clone_simplement_en_retard_est_avance_avant_de_publier(
 ):
     depot, origin = pages_repo
     site = _site(tmp_path)
+    (site / "social" / "index.html").write_text(
+        page.produire_index(["2026-12-19"]), encoding="utf-8")
     assert pages.publier_page(site, "2026-12-19", depot) == "publiée"
     autre = tmp_path / "autre"
     subprocess.run(

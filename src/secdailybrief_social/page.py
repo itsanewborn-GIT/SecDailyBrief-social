@@ -22,6 +22,11 @@ from .modele import Candidat, Journee
 DEPOT_PROGRAMME = "https://github.com/itsanewborn-GIT/SecDailyBrief"
 NOM_PROGRAMME = "SecDailyBrief"
 MARQUEUR_PAGE_ALERTES = '<meta name="secdailybrief-page" content="alerts-only">'
+_ANCIEN_MARQUEUR_PAGE_ALERTES = (
+    "The full daily report of the day will appear below on this same page"
+)
+_MARQUEUR_RAPPORT_RISQUES = '<h2 id="risks">Risks to watch</h2>'
+_MARQUEUR_RAPPORT_METHODE = "<h2>Method</h2>"
 _ORIGINES_LOGOS = (
     "https://itsanewborn-git.github.io/",
     "https://hormerty.github.io/",
@@ -424,7 +429,7 @@ def produire_page(
             "</header>",
             *bloc_alertes,
             '<section aria-labelledby="risks">',
-            '<h2 id="risks">Risks to watch</h2>',
+            _MARQUEUR_RAPPORT_RISQUES,
             '<ol class="risques">',
             cartes,
             "</ol>",
@@ -436,7 +441,7 @@ def produire_page(
             "</ul>",
             "</section>",
             '<section id="method">',
-            "<h2>Method</h2>",
+            _MARQUEUR_RAPPORT_METHODE,
             f"<p>This page summarises the SecDailyBrief daily report of "
             f"{_e(date_en(journee.date))}. The retained products are chosen among the "
             "report's “Top priorities”: first those whose CVE is marked "
@@ -506,7 +511,7 @@ def produire_page_alertes(
             *_bloc_alertes(alertes),
             '<section id="rapport-complet">',
             "<h2>Full report of the day</h2>",
-            '<p class="note">The full daily report of the day will appear below on this same page '
+            f'<p class="note">{_ANCIEN_MARQUEUR_PAGE_ALERTES} '
             "once it is published. Keep this link: it is updated in place.</p>",
             "</section>",
             "<footer>",
@@ -519,6 +524,21 @@ def produire_page_alertes(
             "</html>",
             "",
         ]
+    )
+
+
+def est_page_alertes(contenu: str) -> bool:
+    """Vrai pour une page d'annonce d'alertes, y compris le format d'avant le marqueur meta.
+
+    Une page complète qui citerait par hasard le texte d'attente reste distinguée par les
+    titres de son rapport (``Risks to watch`` et ``Method``).
+    """
+    if MARQUEUR_PAGE_ALERTES in contenu:
+        return True
+    return (
+        _ANCIEN_MARQUEUR_PAGE_ALERTES in contenu
+        and _MARQUEUR_RAPPORT_RISQUES not in contenu
+        and _MARQUEUR_RAPPORT_METHODE not in contenu
     )
 
 
