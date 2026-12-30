@@ -65,6 +65,17 @@ def _resume(processus: subprocess.CompletedProcess) -> str:
     return texte[-300:]
 
 
+def _a_des_commits_a_pousser(depot: Path) -> bool:
+    """Vrai si HEAD diffère de la référence distante connue, ou si elle est absente."""
+    tete = _git(depot, "rev-parse", "--verify", "HEAD")
+    if tete.returncode != 0:
+        raise ErreurPages(f"git rev-parse HEAD : {_resume(tete)}")
+    distante = _git(depot, "rev-parse", "--verify", f"refs/remotes/origin/{NOM_BRANCHE}")
+    if distante.returncode != 0:
+        return True
+    return tete.stdout.strip() != distante.stdout.strip()
+
+
 def publier_page(
     dossier_site: str | Path,
     jour: str,
@@ -74,6 +85,10 @@ def publier_page(
     timeout: int = 120,
 ) -> str:
     """Copie la page du jour et l'index dans le clone gh-pages, commit et pousse.
+
+    Le clone est synchronisé par ``fetch`` avant la copie. Un commit local resté après
+    un échec de push est repoussé au passage suivant ; une divergence distante lève une
+    erreur explicite au lieu de rendre « rien de neuf ».
 
     Rend ``"publiée"``, ``"rien de neuf"`` ou ``"locale (non poussée)"`` ; lève
     :class:`ErreurPages` avec un message court sinon.
@@ -91,6 +106,10 @@ def publier_page(
             f"le clone {depot} n'est pas sur {NOM_BRANCHE} "
             f"({branche.stdout.strip() or _resume(branche)})"
         )
+    if pousser:
+        fetch = _git(depot, "fetch", "-q", "origin", NOM_BRANCHE)
+        if fetch.returncode != 0:
+            raise ErreurPages(f"git fetch gh-pages : {_resume(fetch)}")
     dest = depot / "social"
     dest.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(source, dest / source.name)
@@ -105,15 +124,17 @@ def publier_page(
     if ajout.returncode != 0:
         raise ErreurPages(f"git add : {_resume(ajout)}")
     etat = _git(depot, "diff", "--cached", "--quiet")
-    if etat.returncode == 0:
-        return "rien de neuf"
-    if etat.returncode != 1:
+    if etat.returncode not in (0, 1):
         raise ErreurPages(f"git diff : {_resume(etat)}")
-    commit = _git(depot, "commit", "-q", "-m", f"Page sociale du {jour}")
-    if commit.returncode != 0:
-        raise ErreurPages(f"git commit : {_resume(commit)}")
+    a_commite = etat.returncode == 1
+    if a_commite:
+        commit = _git(depot, "commit", "-q", "-m", f"Page sociale du {jour}")
+        if commit.returncode != 0:
+            raise ErreurPages(f"git commit : {_resume(commit)}")
     if not pousser:
-        return "locale (non poussée)"
+        return "locale (non poussée)" if a_commite else "rien de neuf"
+    if not a_commite and not _a_des_commits_a_pousser(depot):
+        return "rien de neuf"
     pousse = _git(depot, "push", "-q", "origin", f"HEAD:{NOM_BRANCHE}", timeout=timeout)
     if pousse.returncode != 0:
         raise ErreurPages(f"git push gh-pages : {_resume(pousse)}")

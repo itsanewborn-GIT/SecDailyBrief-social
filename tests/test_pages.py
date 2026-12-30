@@ -42,6 +42,13 @@ def _site(tmp_path):
     return tmp_path / "site"
 
 
+def _arbre_distant(origin):
+    return subprocess.run(
+        ["git", "--git-dir", str(origin), "ls-tree", "-r", "--name-only", "gh-pages"],
+        capture_output=True, text=True, check=True,
+    ).stdout.splitlines()
+
+
 def test_publier_copie_commite_pousse(tmp_path, pages_repo):
     depot, origin = pages_repo
     site = _site(tmp_path)
@@ -157,3 +164,60 @@ def test_quotidien_pousse_la_page_puis_publie_bluesky(tmp_path, pages_repo, donn
     assert cli.main(args) == 0
     assert len(appels) == 1
     assert "rien de neuf" in capsys.readouterr().out
+
+
+def test_un_echec_de_push_est_rejoue_au_passage_suivant(
+    tmp_path, pages_repo, monkeypatch
+):
+    depot, origin = pages_repo
+    site = _site(tmp_path)
+    vrai_git = pages._git
+    echecs = [1]
+
+    def git_avec_echec(depot_arg, *arguments, **kwargs):
+        if arguments and arguments[0] == "push" and echecs[0]:
+            echecs[0] -= 1
+            return subprocess.CompletedProcess(["git", *arguments], 1, "", "panne simulee")
+        return vrai_git(depot_arg, *arguments, **kwargs)
+
+    monkeypatch.setattr(pages, "_git", git_avec_echec)
+    with pytest.raises(pages.ErreurPages):
+        pages.publier_page(site, "2026-12-19", depot)
+    assert "social/2026-12-19.html" not in _arbre_distant(origin)
+
+    assert pages.publier_page(site, "2026-12-19", depot) == "publiée"
+    assert "social/2026-12-19.html" in _arbre_distant(origin)
+
+
+def test_un_conflit_distant_ne_declare_pas_rien_de_neuf(
+    tmp_path, pages_repo, monkeypatch
+):
+    depot, origin = pages_repo
+    site = _site(tmp_path)
+    autre = tmp_path / "autre"
+    subprocess.run(
+        ["git", "clone", "-q", "-b", "gh-pages", str(origin), str(autre)], check=True
+    )
+    _git(autre, "config", "user.name", "Test")
+    _git(autre, "config", "user.email", "test@example.org")
+    vrai_git = pages._git
+    echecs = [1]
+
+    def git_avec_echec(depot_arg, *arguments, **kwargs):
+        if arguments and arguments[0] == "push" and echecs[0]:
+            echecs[0] -= 1
+            return subprocess.CompletedProcess(["git", *arguments], 1, "", "panne simulee")
+        return vrai_git(depot_arg, *arguments, **kwargs)
+
+    monkeypatch.setattr(pages, "_git", git_avec_echec)
+    with pytest.raises(pages.ErreurPages):
+        pages.publier_page(site, "2026-12-19", depot)
+
+    (autre / "README.md").write_text("avance distante\n", encoding="utf-8")
+    _git(autre, "add", "README.md")
+    _git(autre, "commit", "-q", "-m", "avance distante")
+    _git(autre, "push", "-q", "origin", "gh-pages")
+
+    with pytest.raises(pages.ErreurPages):
+        pages.publier_page(site, "2026-12-19", depot)
+    assert "social/2026-12-19.html" not in _arbre_distant(origin)

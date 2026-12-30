@@ -4,6 +4,8 @@ from __future__ import annotations
 import json
 import re
 
+import pytest
+
 from secdailybrief_social import alertes, cli, lecture, page, pages
 
 
@@ -277,7 +279,7 @@ def test_la_commande_pages_ne_cree_pas_de_page_sans_alerte_ni_rapport(
     ]
     assert cli.main(args) == 0
     assert "page non créée" in capsys.readouterr().out
-    assert not (tmp_path / "site" / "social" / "2026-12-20.html").exists()
+    assert not (tmp_path / "site").exists()
 
 
 def test_la_commande_pages_refuse_une_date_invalide(
@@ -313,3 +315,53 @@ def test_build_conserve_les_pages_deja_publiees_dans_l_index(tmp_path, donnees_1
     index = (tmp_path / "site" / "social" / "index.html").read_text(encoding="utf-8")
     assert "./2026-12-19.html" in index
     assert "./2026-12-18.html" in index
+
+
+def test_l_index_ignore_les_faux_noms_de_date(tmp_path, donnees_19):
+    _ecrire(donnees_19, [_entree(jour="2026-12-20", titre="Alerte du matin")])
+    dossier_local = tmp_path / "site" / "social"
+    dossier_local.mkdir(parents=True)
+    (dossier_local / "2026-00-01.html").write_text("<html>faux local</html>", encoding="utf-8")
+    pages_dir = tmp_path / "pages"
+    (pages_dir / "social").mkdir(parents=True)
+    (pages_dir / "social" / "2026-99-01.html").write_text("<html>faux distant</html>", encoding="utf-8")
+    (pages_dir / "social" / "abcd-ef-gh.html").write_text("<html>faux distant</html>", encoding="utf-8")
+    (pages_dir / "social" / "2026-12-18.html").write_text(
+        "<html>page valide</html>\n", encoding="utf-8")
+    args = [
+        "--donnees", str(donnees_19), "--date", "2026-12-20",
+        "--etat", str(tmp_path / "state" / "publications.json"),
+        "--sortie", str(tmp_path / "site"),
+        "--pages", str(pages_dir), "pages", "--sans-page",
+    ]
+    assert cli.main(args) == 0
+    index = (tmp_path / "site" / "social" / "index.html").read_text(encoding="utf-8")
+    assert "./2026-12-20.html" in index
+    assert "./2026-12-18.html" in index
+    for faux in ("2026-00-01", "2026-99-01", "abcd-ef-gh"):
+        assert faux not in index
+
+
+@pytest.mark.parametrize("avec_alerte", [True, False], ids=["avec-alerte", "sans-alerte"])
+def test_un_rapport_illisible_conserve_une_page_complete_existante(
+    donnees_19, tmp_path, avec_alerte
+):
+    if avec_alerte:
+        _ecrire(donnees_19, [_entree()])
+    args = [
+        "--donnees", str(donnees_19), "--date", "2026-12-19",
+        "--etat", str(tmp_path / "state" / "publications.json"),
+        "--sortie", str(tmp_path / "site"),
+        "--pages", str(tmp_path / "pages"), "pages", "--sans-page",
+    ]
+    assert cli.main(args) == 0
+    chemin = tmp_path / "site" / "social" / "2026-12-19.html"
+    avant = chemin.read_text(encoding="utf-8")
+    assert '<h2 id="risks">Risks to watch</h2>' in avant
+    assert "<h2>Method</h2>" in avant
+    assert "will appear below on this same page" not in avant
+
+    (donnees_19 / "archive" / "2026-12-19.txt").unlink()
+
+    assert cli.main(args) == 0
+    assert chemin.read_text(encoding="utf-8") == avant

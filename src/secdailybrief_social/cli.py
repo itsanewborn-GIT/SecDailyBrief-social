@@ -1,9 +1,11 @@
-"""Interface en ligne de commande : ``apercu``, ``build``, ``publier``, ``alertes``, ``quotidien``.
+"""Interface en ligne de commande : ``apercu``, ``build``, ``pages``, ``publier``,
+``alertes``, ``quotidien``.
 
 Exemples (PowerShell, depuis la racine du dépôt) ::
 
     python -m secdailybrief_social --date 2026-12-19 apercu
     python -m secdailybrief_social --date 2026-12-19 build
+    python -m secdailybrief_social --date 2026-12-19 pages --sans-page
     python -m secdailybrief_social --date 2026-12-19 publier --reseau bluesky --dry-run
     python -m secdailybrief_social alertes --dry-run
     python -m secdailybrief_social quotidien --dry-run
@@ -639,17 +641,25 @@ def _rafraichir_page_alertes(args, jour: str) -> bool:
 
     Avant le passage quotidien, la page contient les alertes et annonce le rapport plus bas ;
     dès qu'il existe, le même fichier porte en tête les alertes immédiates et dessous le
-    rapport complet. Sans alerte ni page ni rapport, aucune page vide n'est créée.
+    rapport complet. Si le rapport devient illisible, une page complète déjà présente
+    est conservée telle quelle. Sans alerte ni page ni rapport, aucune page n'est créée.
     """
     dossier = Path(args.sortie) / "social"
-    dossier.mkdir(parents=True, exist_ok=True)
     alertes_jour = alertes.lire_publiees(args.donnees, jour)
     try:
         journee = lecture.charger_journee(args.donnees, jour)
     except lecture.JourneeIllisible:
         journee = None
+    cible = dossier / f"{jour}.html"
     if journee is None:
-        cible = dossier / f"{jour}.html"
+        if cible.is_file():
+            try:
+                existant = cible.read_text(encoding="utf-8")
+            except OSError:
+                existant = None
+            if existant is not None and page.MARQUEUR_PAGE_ALERTES not in existant:
+                print(f"Rapport du {jour} illisible : page complète existante conservée.")
+                return True
         if not alertes_jour and not cible.exists():
             print(f"Ni alerte ni rapport publié pour le {jour} : page non créée.")
             return True
@@ -667,7 +677,7 @@ def _rafraichir_page_alertes(args, jour: str) -> bool:
         contenu = page.produire_page(
             journee, redaction.url_page(jour), rapport_html, alertes=alertes_jour
         )
-    cible = dossier / f"{jour}.html"
+    dossier.mkdir(parents=True, exist_ok=True)
     ecrire_atomique(cible, contenu)
     dates = _dates_sociales(dossier, getattr(args, "pages", None))
     ecrire_atomique(dossier / "index.html", page.produire_index(dates))
@@ -688,15 +698,21 @@ def _dates_sociales(dossier: Path, racine_pages: str | Path | None) -> list[str]
 
     Le dossier local peut être antérieur à la branche ``gh-pages`` (ou avoir été recréé
     partiellement). L'index publié doit garder toutes les pages présentes des deux côtés.
-    Un clone absent ou illisible n'empêche pas d'écrire les dates locales.
+    Un clone absent ou illisible n'empêche pas d'écrire les dates locales. Les noms qui
+    ne sont pas de vraies dates ``AAAA-MM-JJ`` sont ignorés : un fichier égaré dans
+    ``social/`` ne doit pas faire échouer la génération de l'index.
     """
-    dates = {p.stem for p in dossier.glob("????-??-??.html")}
+    dates: set[str] = set()
+    sources = [dossier]
     if racine_pages:
+        sources.append(Path(racine_pages) / "social")
+    for source in sources:
         try:
-            dates.update(
-                p.stem
-                for p in (Path(racine_pages) / "social").glob("????-??-??.html")
-            )
+            for p in source.glob("????-??-??.html"):
+                try:
+                    dates.add(lecture.valider_date(p.stem))
+                except lecture.JourneeIllisible:
+                    continue
         except OSError:
             pass
     return sorted(dates)
