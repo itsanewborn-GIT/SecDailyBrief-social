@@ -288,7 +288,7 @@ def _build(args, journee: Journee) -> int:
         dossier / f"{journee.date}.json",
         json.dumps(_resume(journee, compositions), ensure_ascii=False, indent=1) + "\n",
     )
-    dates = _dates_sociales(dossier, getattr(args, "pages", None))
+    dates = pages.dates_sociales(dossier, getattr(args, "pages", None))
     ecrire_atomique(dossier / "index.html", page.produire_index(dates))
     print(f"Page écrite : {dossier / (journee.date + '.html')}")
     print(f"Page publique attendue : {url}")
@@ -651,19 +651,21 @@ def _rafraichir_page_alertes(args, jour: str) -> bool:
     except lecture.JourneeIllisible:
         journee = None
     cible = dossier / f"{jour}.html"
+    reecrire = True
     if journee is None:
         if cible.is_file():
             try:
                 existant = cible.read_text(encoding="utf-8")
-            except OSError:
+            except (OSError, UnicodeDecodeError):
                 existant = None
             if existant is not None and page.MARQUEUR_PAGE_ALERTES not in existant:
                 print(f"Rapport du {jour} illisible : page complète existante conservée.")
+                reecrire = False
+        if reecrire:
+            if not alertes_jour and not cible.exists():
+                print(f"Ni alerte ni rapport publié pour le {jour} : page non créée.")
                 return True
-        if not alertes_jour and not cible.exists():
-            print(f"Ni alerte ni rapport publié pour le {jour} : page non créée.")
-            return True
-        contenu = page.produire_page_alertes(jour, alertes_jour)
+            contenu = page.produire_page_alertes(jour, alertes_jour)
     else:
         rapport_html = None
         try:
@@ -677,12 +679,16 @@ def _rafraichir_page_alertes(args, jour: str) -> bool:
         contenu = page.produire_page(
             journee, redaction.url_page(jour), rapport_html, alertes=alertes_jour
         )
-    dossier.mkdir(parents=True, exist_ok=True)
-    ecrire_atomique(cible, contenu)
-    dates = _dates_sociales(dossier, getattr(args, "pages", None))
+    if reecrire:
+        dossier.mkdir(parents=True, exist_ok=True)
+        ecrire_atomique(cible, contenu)
+    dates = pages.dates_sociales(dossier, getattr(args, "pages", None))
     ecrire_atomique(dossier / "index.html", page.produire_index(dates))
     if getattr(args, "sans_page", False):
-        print(f"Page écrite (non poussée) : {cible}")
+        if reecrire:
+            print(f"Page écrite (non poussée) : {cible}")
+        else:
+            print(f"Page existante conservée (non poussée) : {cible}")
         return True
     try:
         resultat = pages.publier_page(args.sortie, jour, args.pages)
@@ -691,31 +697,6 @@ def _rafraichir_page_alertes(args, jour: str) -> bool:
         return False
     print(f"Page GitHub Pages : {resultat}")
     return True
-
-
-def _dates_sociales(dossier: Path, racine_pages: str | Path | None) -> list[str]:
-    """Dates des pages locales et déjà publiées, pour ne jamais rétrécir l'index.
-
-    Le dossier local peut être antérieur à la branche ``gh-pages`` (ou avoir été recréé
-    partiellement). L'index publié doit garder toutes les pages présentes des deux côtés.
-    Un clone absent ou illisible n'empêche pas d'écrire les dates locales. Les noms qui
-    ne sont pas de vraies dates ``AAAA-MM-JJ`` sont ignorés : un fichier égaré dans
-    ``social/`` ne doit pas faire échouer la génération de l'index.
-    """
-    dates: set[str] = set()
-    sources = [dossier]
-    if racine_pages:
-        sources.append(Path(racine_pages) / "social")
-    for source in sources:
-        try:
-            for p in source.glob("????-??-??.html"):
-                try:
-                    dates.add(lecture.valider_date(p.stem))
-                except lecture.JourneeIllisible:
-                    continue
-        except OSError:
-            pass
-    return sorted(dates)
 
 
 def _pages(args) -> int:

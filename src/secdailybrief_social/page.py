@@ -21,9 +21,7 @@ from .modele import Candidat, Journee
 
 DEPOT_PROGRAMME = "https://github.com/itsanewborn-GIT/SecDailyBrief"
 NOM_PROGRAMME = "SecDailyBrief"
-MARQUEUR_PAGE_ALERTES = (
-    "The full daily report of the day will appear below on this same page"
-)
+MARQUEUR_PAGE_ALERTES = '<meta name="secdailybrief-page" content="alerts-only">'
 _ORIGINES_LOGOS = (
     "https://itsanewborn-git.github.io/",
     "https://hormerty.github.io/",
@@ -483,6 +481,7 @@ def produire_page_alertes(
             "<head>",
             '<meta charset="utf-8">',
             '<meta name="viewport" content="width=device-width, initial-scale=1">',
+            MARQUEUR_PAGE_ALERTES,
             META_CSP,
             f"<title>{_e(titre)}</title>",
             f'<meta name="description" content="{_e(description)}">',
@@ -507,7 +506,7 @@ def produire_page_alertes(
             *_bloc_alertes(alertes),
             '<section id="rapport-complet">',
             "<h2>Full report of the day</h2>",
-            f'<p class="note">{MARQUEUR_PAGE_ALERTES} '
+            '<p class="note">The full daily report of the day will appear below on this same page '
             "once it is published. Keep this link: it is updated in place.</p>",
             "</section>",
             "<footer>",

@@ -28,7 +28,7 @@ documentation reste en français).
   Aucun envoi réel n'a été déclenché pour ces deux nouveaux canaux. Les deux tâches
   planifiées `SecDailyBrief-social-Jour` et `SecDailyBrief-social-Alerte` restent
   **Disabled** ; la tâche de page seule ajoutée le 30 décembre est décrite ci-dessous.
-- **350 tests**, `ruff` propre ; vérification CSP réelle dans Chromium et contrôle de
+- **355 tests**, `ruff` propre ; vérification CSP réelle dans Chromium et contrôle de
   conservation effectués avec la suite du 30 décembre 2026.
 
 ## Publication automatique des pages (30 décembre 2026)
@@ -45,7 +45,8 @@ documentation reste en français).
   réellement livrées (`alertes_publiees.json`) et le rapport archivé ; avant le rapport,
   elle crée la page autonome des alertes. Sans alerte, rapport ou page existante, elle
   ne crée rien. Si le rapport devient illisible, une page complète déjà présente est
-  conservée telle quelle et n'est pas remplacée par la page d'annonce des alertes.
+  conservée telle quelle, puis l'index et la publication suivent ; elle n'est pas
+  remplacée par la page d'annonce des alertes.
 - **Index complet.** Les dates de l'index sont l'union des pages du dossier local et de
   celles déjà présentes dans `social/` du clone `gh-pages` : un dossier local incomplet
   ne rétrécit plus l'index. Les noms de fichiers qui ne sont pas de vraies dates
@@ -375,6 +376,8 @@ statut inconnu est refusé, jamais pris pour vide). La racine porte aussi `alert
   a laissé un commit local après un échec de push, le passage suivant le repousse même
   sans nouveau contenu. Une divergence distante qui empêche le push est signalée en
   erreur ; elle n'est plus masquée par « rien de neuf ».
+- Si le clone est seulement en retard, il est avancé par fast-forward avant la copie et
+  l'index est recalculé avec les pages distantes, sans perdre leurs liens.
 - URL : <https://itsanewborn-git.github.io/SecDailyBrief/social/YYYY-MM-DD.html> ; l'index est
   à `/social/`. Le 19/12 : HTTP 200 vérifié.
 - GitHub Pages a été activé sur `SecDailyBrief` (source `gh-pages` /), après le push de
@@ -463,7 +466,7 @@ src/secdailybrief_social/
   cli.py         apercu · build · pages · publier · alertes · quotidien
 outils/
   tache_quotidienne.cmd  tache_alertes.cmd  tache_pages.cmd  secrets.exemple.cmd
-   tests/           350 tests, page/CSP testée en navigateur sans sortie réseau
+   tests/           355 tests, page/CSP testée en navigateur sans sortie réseau
 docs/DECISIONS.md fiche de six questions, mesures, choix
 exemples/2026-12-19/ sortie anglaise générée le 19 décembre
 ```

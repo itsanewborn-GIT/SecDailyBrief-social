@@ -103,6 +103,7 @@ def test_avant_le_rapport_la_page_existe_deja_avec_les_alertes():
     assert "Cybersecurity alerts, 19 December 2026" in sortie
     assert "No immediate alert has been sent today." in sortie
     assert "will appear below on this same page" in sortie
+    assert page.MARQUEUR_PAGE_ALERTES in sortie
 
 
 def test_build_met_aussi_les_alertes_dans_la_page_quotidienne(tmp_path, donnees_19, capsys):
@@ -365,3 +366,67 @@ def test_un_rapport_illisible_conserve_une_page_complete_existante(
 
     assert cli.main(args) == 0
     assert chemin.read_text(encoding="utf-8") == avant
+
+
+def test_la_page_complete_conservee_est_encore_publiee(
+    donnees_19, tmp_path, monkeypatch
+):
+    args = [
+        "--donnees", str(donnees_19), "--date", "2026-12-19",
+        "--etat", str(tmp_path / "state" / "publications.json"),
+        "--sortie", str(tmp_path / "site"),
+        "--pages", str(tmp_path / "pages"),
+    ]
+    assert cli.main([*args, "pages", "--sans-page"]) == 0
+    chemin = tmp_path / "site" / "social" / "2026-12-19.html"
+    avant = chemin.read_text(encoding="utf-8")
+    (donnees_19 / "archive" / "2026-12-19.txt").unlink()
+    appels = []
+
+    def publier(*arguments, **kwargs):
+        appels.append(arguments)
+        return "publiée"
+
+    monkeypatch.setattr(cli.pages, "publier_page", publier)
+    assert cli.main([*args, "pages"]) == 0
+    assert appels
+    assert chemin.read_text(encoding="utf-8") == avant
+
+
+def test_la_page_complete_reste_conservee_si_le_rapport_cite_le_texte_d_attente(
+    donnees_19, tmp_path
+):
+    (donnees_19 / "archive" / "2026-12-19.html").write_text(
+        "<html><body><p>The full daily report of the day will appear below "
+        "on this same page</p></body></html>",
+        encoding="utf-8",
+    )
+    args = [
+        "--donnees", str(donnees_19), "--date", "2026-12-19",
+        "--etat", str(tmp_path / "state" / "publications.json"),
+        "--sortie", str(tmp_path / "site"),
+        "--pages", str(tmp_path / "pages"), "pages", "--sans-page",
+    ]
+    assert cli.main(args) == 0
+    chemin = tmp_path / "site" / "social" / "2026-12-19.html"
+    avant = chemin.read_text(encoding="utf-8")
+    assert "will appear below on this same page" in avant
+
+    (donnees_19 / "archive" / "2026-12-19.txt").unlink()
+
+    assert cli.main(args) == 0
+    assert chemin.read_text(encoding="utf-8") == avant
+
+
+def test_une_page_locale_non_utf8_ne_bloque_pas_la_commande(donnees_19, tmp_path):
+    chemin = tmp_path / "site" / "social" / "2026-12-20.html"
+    chemin.parent.mkdir(parents=True)
+    chemin.write_bytes(b"\xff\xfe caf\xe9")
+    args = [
+        "--donnees", str(donnees_19), "--date", "2026-12-20",
+        "--etat", str(tmp_path / "state" / "publications.json"),
+        "--sortie", str(tmp_path / "site"),
+        "--pages", str(tmp_path / "pages"), "pages", "--sans-page",
+    ]
+    assert cli.main(args) == 0
+    assert "Full report of the day" in chemin.read_text(encoding="utf-8")
