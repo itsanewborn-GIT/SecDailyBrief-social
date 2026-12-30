@@ -27,9 +27,31 @@ documentation reste en français).
   clients de publication ; leurs secrets éventuels restent dans l'environnement hors dépôt.
   Aucun envoi réel n'a été déclenché pour ces deux nouveaux canaux. Les deux tâches
   planifiées `SecDailyBrief-social-Jour` et `SecDailyBrief-social-Alerte` restent
-  **Disabled**.
-- **341 tests**, `ruff` propre ; vérification CSP réelle dans Chromium et contrôle de
-  conservation effectués le 29 décembre 2026.
+  **Disabled** ; la tâche de page seule ajoutée le 30 décembre est décrite ci-dessous.
+- **345 tests**, `ruff` propre ; vérification CSP réelle dans Chromium et contrôle de
+  conservation effectués avec la suite du 30 décembre 2026.
+
+## Publication automatique des pages (30 décembre 2026)
+
+- **Constat.** Les alertes immédiates de l'application pointent la page publique du jour
+  (`social/AAAA-MM-JJ.html#alerte-…`). Les deux tâches Social historiques étant
+  désactivées depuis le 25 décembre, la page du 30 n'avait pas été publiée et son ancre
+  répondait 404. La page manquante et l'index ont été reconstruits et publiés dans
+  `gh-pages` (commit `bbbd60c`), sans post Social et sans modifier
+  `state/publications.json`.
+- **Commande `pages`.** Elle régénère la page du jour puis l'index, et les pousse sur
+  `gh-pages` sauf avec `--sans-page`. Elle ne charge pas `…-secrets\env.cmd`, n'appelle
+  aucun client de réseau social et n'écrit pas l'état d'idempotence. Elle lit les alertes
+  réellement livrées (`alertes_publiees.json`) et le rapport archivé ; avant le rapport,
+  elle crée la page autonome des alertes. Sans alerte, rapport ou page existante, elle
+  ne crée rien.
+- **Index complet.** Les dates de l'index sont l'union des pages du dossier local et de
+  celles déjà présentes dans `social/` du clone `gh-pages` : un dossier local incomplet
+  ne rétrécit plus l'index.
+- **Tâche.** `SecDailyBrief-social-Pages` exécute `outils\tache_pages.cmd` toutes les
+  5 minutes pour republier la page dès que les alertes livrées ou le rapport changent.
+  Elle ne remplace pas les deux tâches historiques, qui restent **Disabled**. Les
+  alertes immédiates de l'application restent actives sur leurs canaux configurés.
 
 ## Ce que fait le dépôt
 
@@ -97,6 +119,8 @@ documentation reste en français).
    `KEV CVE-… :` ou `CVE-… :` suivie de quatre ou cinq mots-clés ; plusieurs tiennent
    dans un même post grâce au lien court `is.gd` (repli sur l'URL complète si le service
    manque). Il met aussi à jour la page du jour avec les alertes livrées.
+   La commande `pages` sépare cette mise à jour de page de l'envoi des posts : elle
+   n'utilise aucun secret Social et ne touche pas à l'état d'idempotence.
 
 ## Essai local (après préparation : aucun appel réseau ni écriture d'état)
 
@@ -127,6 +151,9 @@ python -m secdailybrief_social --date 2026-12-19 publier --reseau bluesky --dry-
 # simulation du passage quotidien (page + posts) et du passage d'alertes
 python -m secdailybrief_social quotidien --dry-run
 python -m secdailybrief_social alertes --dry-run
+
+# page et index du jour, sans aucun post, sans état et sans pousser
+python -m secdailybrief_social --date 2026-12-19 pages --sans-page
 ```
 
 Options globales (avant la commande) : `--donnees` (défaut `D:\SecDailyBrief-data`),
@@ -356,11 +383,14 @@ statut inconnu est refusé, jamais pris pour vide). La racine porte aussi `alert
 | `SecDailyBrief-Alerte` (existante, modifiée) | **toutes les heures** à :17 | `SecDailyBrief.exe --alerte --planifie` |
 | `SecDailyBrief-social-Jour` (nouvelle) | tous les jours à **05:00**, relance toutes les 10 min pendant 2 h | `cmd /c call outils\tache_quotidienne.cmd` → `quotidien` |
 | `SecDailyBrief-social-Alerte` (nouvelle) | **toutes les heures** à :30 | `cmd /c call outils\tache_alertes.cmd` → `alertes` |
+| `SecDailyBrief-social-Pages` (nouvelle) | **toutes les 5 minutes** | `cmd /c call outils\tache_pages.cmd` → `pages` |
 
 `quotidien` : si le rapport du jour n'existe pas encore (la tâche de 05:00 et celle de
 l'application partent ensemble), il le dit et sort 0 ; la relance de 05:10 le prend.
 Sans identifiants, il publie seulement la page. Journaux : `state\tache-quotidienne.log`
-et `state\tache-alertes.log`. Les tâches tournent sous le compte courant
+et `state\tache-alertes.log`. La tâche `SecDailyBrief-social-Pages` n'appelle pas
+`env.cmd`, ne poste rien et écrit son journal dans `state\tache-pages.log` ; elle peut
+être relancée sans effet si la page et l'index sont déjà à jour. Les tâches tournent sous le compte courant
 (`InteractiveToken`), comme celles de l'application.
 
 ## Sécurité — fiche de six questions
@@ -424,10 +454,10 @@ src/secdailybrief_social/
   discord_api.py client webhook Discord officiel (POST avec wait=true)
   telegram.py    client Bot API Telegram (POST /sendMessage)
   erreurs.py     RefusDefinitif / IssueIncertaine
-  cli.py         apercu · build · publier · alertes · quotidien
+  cli.py         apercu · build · pages · publier · alertes · quotidien
 outils/
-  tache_quotidienne.cmd  tache_alertes.cmd  secrets.exemple.cmd
-   tests/           341 tests, page/CSP testée en navigateur sans sortie réseau
+  tache_quotidienne.cmd  tache_alertes.cmd  tache_pages.cmd  secrets.exemple.cmd
+   tests/           345 tests, page/CSP testée en navigateur sans sortie réseau
 docs/DECISIONS.md fiche de six questions, mesures, choix
 exemples/2026-12-19/ sortie anglaise générée le 19 décembre
 ```

@@ -98,6 +98,14 @@ def _parseur() -> argparse.ArgumentParser:
     sous = parseur.add_subparsers(dest="commande", required=True)
     sous.add_parser("apercu", help="affiche les deux textes et leur mesure, sans rien écrire")
     sous.add_parser("build", help="écrit la page HTML, les textes et l'index dans --sortie")
+    pages_parser = sous.add_parser(
+        "pages", help="met à jour la page HTML du jour et l'index, sans publier de posts"
+    )
+    pages_parser.add_argument(
+        "--sans-page",
+        action="store_true",
+        help="écrit la page et l'index sans les pousser sur GitHub Pages",
+    )
     publier = sous.add_parser("publier", help="publie sur un réseau (ou simule avec --dry-run)")
     publier.add_argument("--reseau", choices=list(REPONSES_RESEAU), required=True)
     publier.add_argument(
@@ -278,7 +286,7 @@ def _build(args, journee: Journee) -> int:
         dossier / f"{journee.date}.json",
         json.dumps(_resume(journee, compositions), ensure_ascii=False, indent=1) + "\n",
     )
-    dates = sorted(p.stem for p in dossier.glob("????-??-??.html"))
+    dates = _dates_sociales(dossier, getattr(args, "pages", None))
     ecrire_atomique(dossier / "index.html", page.produire_index(dates))
     print(f"Page écrite : {dossier / (journee.date + '.html')}")
     print(f"Page publique attendue : {url}")
@@ -661,7 +669,7 @@ def _rafraichir_page_alertes(args, jour: str) -> bool:
         )
     cible = dossier / f"{jour}.html"
     ecrire_atomique(cible, contenu)
-    dates = sorted(p.stem for p in dossier.glob("????-??-??.html"))
+    dates = _dates_sociales(dossier, getattr(args, "pages", None))
     ecrire_atomique(dossier / "index.html", page.produire_index(dates))
     if getattr(args, "sans_page", False):
         print(f"Page écrite (non poussée) : {cible}")
@@ -673,6 +681,36 @@ def _rafraichir_page_alertes(args, jour: str) -> bool:
         return False
     print(f"Page GitHub Pages : {resultat}")
     return True
+
+
+def _dates_sociales(dossier: Path, racine_pages: str | Path | None) -> list[str]:
+    """Dates des pages locales et déjà publiées, pour ne jamais rétrécir l'index.
+
+    Le dossier local peut être antérieur à la branche ``gh-pages`` (ou avoir été recréé
+    partiellement). L'index publié doit garder toutes les pages présentes des deux côtés.
+    Un clone absent ou illisible n'empêche pas d'écrire les dates locales.
+    """
+    dates = {p.stem for p in dossier.glob("????-??-??.html")}
+    if racine_pages:
+        try:
+            dates.update(
+                p.stem
+                for p in (Path(racine_pages) / "social").glob("????-??-??.html")
+            )
+        except OSError:
+            pass
+    return sorted(dates)
+
+
+def _pages(args) -> int:
+    """Régénère la page du jour et l'index, sans posts ni écriture de l'état social."""
+    jour = args.date or date_par_defaut()
+    try:
+        jour = lecture.valider_date(jour)
+    except lecture.JourneeIllisible as exc:
+        print(f"Date invalide : {exc}", file=sys.stderr)
+        return 2
+    return 0 if _rafraichir_page_alertes(args, jour) else 1
 
 
 def _alertes_sous_verrou(args, chemin_etat: Path) -> int:
@@ -891,6 +929,8 @@ def main(argv: list[str] | None = None) -> int:
         return _quotidien(args)
     if args.commande == "alertes":
         return _alertes(args)
+    if args.commande == "pages":
+        return _pages(args)
     try:
         journee = lecture.charger_journee(args.donnees, jour)
     except lecture.JourneeIllisible as exc:

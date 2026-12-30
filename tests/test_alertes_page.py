@@ -206,3 +206,110 @@ def test_un_echec_de_publication_pages_bloque_posts_et_memorisation(
     assert cli.main(args) == 1
     assert chemin_etat.read_text(encoding="utf-8") == avant
     assert "aucun post" in capsys.readouterr().err
+
+
+def test_la_commande_pages_publie_sans_post_ni_etat(
+    tmp_path, donnees_19, monkeypatch, capsys
+):
+    _ecrire(donnees_19, [_entree(jour="2026-12-20", titre="Alerte du matin")])
+    chemin_etat = tmp_path / "state" / "publications.json"
+    chemin_etat.parent.mkdir(parents=True)
+    chemin_etat.write_text(json.dumps(
+        {"version": 1, "journees": {}, "alertes_vues": ["cve:CVE-2024-0000"]}),
+        encoding="utf-8")
+    avant = chemin_etat.read_text(encoding="utf-8")
+    pages_dir = tmp_path / "pages"
+    (pages_dir / "social").mkdir(parents=True)
+    (pages_dir / "social" / "2026-12-18.html").write_text(
+        "<html>page deja publiee</html>\n", encoding="utf-8")
+    appels = []
+
+    def publier(sortie, jour, racine_pages):
+        appels.append((sortie, jour, racine_pages))
+        return "publiée"
+
+    def interdit(*args, **kwargs):  # pragma: no cover - le mode pages ne doit rien poster
+        raise AssertionError("aucun réseau social ne doit être utilisé")
+
+    monkeypatch.setattr(cli.pages, "publier_page", publier)
+    monkeypatch.setattr(cli, "_reseaux_configures", interdit)
+    for client in (cli.bluesky, cli.x_api, cli.discord_api, cli.telegram):
+        monkeypatch.setattr(client, "publier", interdit)
+    for variable in (
+        "SECD_SOCIAL_BLUESKY_IDENTIFIER", "SECD_SOCIAL_BLUESKY_APP_PASSWORD",
+        "SECD_SOCIAL_X_TOKEN", "SECD_SOCIAL_DISCORD_WEBHOOK",
+        "SECD_SOCIAL_TELEGRAM_TOKEN", "SECD_SOCIAL_TELEGRAM_CHAT",
+    ):
+        monkeypatch.setenv(variable, "secret-de-test")
+
+    args = [
+        "--donnees", str(donnees_19), "--date", "2026-12-20",
+        "--etat", str(chemin_etat), "--sortie", str(tmp_path / "site"),
+        "--pages", str(pages_dir), "pages",
+    ]
+    assert cli.main(args) == 0
+
+    assert appels == [(str(tmp_path / "site"), "2026-12-20", str(pages_dir))]
+    sortie = (tmp_path / "site" / "social" / "2026-12-20.html").read_text(encoding="utf-8")
+    assert "Alerte du matin" in sortie
+    assert 'id="alerte-CVE-2026-107811"' in sortie
+    assert 'id="rapport-complet"' in sortie
+    index = (tmp_path / "site" / "social" / "index.html").read_text(encoding="utf-8")
+    assert "./2026-12-20.html" in index
+    assert "./2026-12-18.html" in index
+    assert chemin_etat.read_text(encoding="utf-8") == avant
+    assert not chemin_etat.with_name(chemin_etat.name + ".lock").exists()
+    assert "Page GitHub Pages : publiée" in capsys.readouterr().out
+
+
+def test_la_commande_pages_ne_cree_pas_de_page_sans_alerte_ni_rapport(
+    tmp_path, donnees_19, monkeypatch, capsys
+):
+    def interdit(*args, **kwargs):  # pragma: no cover - rien ne doit être publié
+        raise AssertionError("aucune page ne doit être publiée")
+
+    monkeypatch.setattr(cli.pages, "publier_page", interdit)
+    args = [
+        "--donnees", str(donnees_19), "--date", "2026-12-20",
+        "--etat", str(tmp_path / "state" / "publications.json"),
+        "--sortie", str(tmp_path / "site"),
+        "--pages", str(tmp_path / "pages"), "pages",
+    ]
+    assert cli.main(args) == 0
+    assert "page non créée" in capsys.readouterr().out
+    assert not (tmp_path / "site" / "social" / "2026-12-20.html").exists()
+
+
+def test_la_commande_pages_refuse_une_date_invalide(
+    tmp_path, donnees_19, monkeypatch, capsys
+):
+    def interdit(*args, **kwargs):  # pragma: no cover - la date est refusée avant
+        raise AssertionError("publication interdite")
+
+    monkeypatch.setattr(cli.pages, "publier_page", interdit)
+    args = [
+        "--donnees", str(donnees_19), "--date", "../victime",
+        "--etat", str(tmp_path / "state" / "publications.json"),
+        "--sortie", str(tmp_path / "site"),
+        "--pages", str(tmp_path / "pages"), "pages",
+    ]
+    assert cli.main(args) == 2
+    assert "Date invalide" in capsys.readouterr().err
+    assert not (tmp_path / "victime.html").exists()
+
+
+def test_build_conserve_les_pages_deja_publiees_dans_l_index(tmp_path, donnees_19):
+    pages_dir = tmp_path / "pages"
+    (pages_dir / "social").mkdir(parents=True)
+    (pages_dir / "social" / "2026-12-18.html").write_text(
+        "<html>page deja publiee</html>\n", encoding="utf-8")
+    args = [
+        "--donnees", str(donnees_19), "--date", "2026-12-19",
+        "--etat", str(tmp_path / "state" / "publications.json"),
+        "--sortie", str(tmp_path / "site"),
+        "--pages", str(pages_dir), "build",
+    ]
+    assert cli.main(args) == 0
+    index = (tmp_path / "site" / "social" / "index.html").read_text(encoding="utf-8")
+    assert "./2026-12-19.html" in index
+    assert "./2026-12-18.html" in index
