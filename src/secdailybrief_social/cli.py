@@ -1,9 +1,11 @@
-"""Interface en ligne de commande : ``apercu``, ``build``, ``publier``, ``alertes``, ``quotidien``.
+"""Interface en ligne de commande : ``apercu``, ``build``, ``pages``, ``publier``,
+``alertes``, ``quotidien``.
 
 Exemples (PowerShell, depuis la racine du dépôt) ::
 
     python -m secdailybrief_social --date 2026-12-19 apercu
     python -m secdailybrief_social --date 2026-12-19 build
+    python -m secdailybrief_social --date 2026-12-19 pages --sans-page
     python -m secdailybrief_social --date 2026-12-19 publier --reseau bluesky --dry-run
     python -m secdailybrief_social alertes --dry-run
     python -m secdailybrief_social quotidien --dry-run
@@ -98,6 +100,14 @@ def _parseur() -> argparse.ArgumentParser:
     sous = parseur.add_subparsers(dest="commande", required=True)
     sous.add_parser("apercu", help="affiche les deux textes et leur mesure, sans rien écrire")
     sous.add_parser("build", help="écrit la page HTML, les textes et l'index dans --sortie")
+    pages_parser = sous.add_parser(
+        "pages", help="met à jour la page HTML du jour et l'index, sans publier de posts"
+    )
+    pages_parser.add_argument(
+        "--sans-page",
+        action="store_true",
+        help="écrit la page et l'index sans les pousser sur GitHub Pages",
+    )
     publier = sous.add_parser("publier", help="publie sur un réseau (ou simule avec --dry-run)")
     publier.add_argument("--reseau", choices=list(REPONSES_RESEAU), required=True)
     publier.add_argument(
@@ -278,7 +288,7 @@ def _build(args, journee: Journee) -> int:
         dossier / f"{journee.date}.json",
         json.dumps(_resume(journee, compositions), ensure_ascii=False, indent=1) + "\n",
     )
-    dates = sorted(p.stem for p in dossier.glob("????-??-??.html"))
+    dates = pages.dates_sociales(dossier, getattr(args, "pages", None))
     ecrire_atomique(dossier / "index.html", page.produire_index(dates))
     print(f"Page écrite : {dossier / (journee.date + '.html')}")
     print(f"Page publique attendue : {url}")
@@ -631,21 +641,31 @@ def _rafraichir_page_alertes(args, jour: str) -> bool:
 
     Avant le passage quotidien, la page contient les alertes et annonce le rapport plus bas ;
     dès qu'il existe, le même fichier porte en tête les alertes immédiates et dessous le
-    rapport complet. Sans alerte ni page ni rapport, aucune page vide n'est créée.
+    rapport complet. Si le rapport devient illisible, une page complète déjà présente
+    est conservée telle quelle. Sans alerte ni page ni rapport, aucune page n'est créée.
     """
     dossier = Path(args.sortie) / "social"
-    dossier.mkdir(parents=True, exist_ok=True)
     alertes_jour = alertes.lire_publiees(args.donnees, jour)
     try:
         journee = lecture.charger_journee(args.donnees, jour)
     except lecture.JourneeIllisible:
         journee = None
+    cible = dossier / f"{jour}.html"
+    reecrire = True
     if journee is None:
-        cible = dossier / f"{jour}.html"
-        if not alertes_jour and not cible.exists():
-            print(f"Ni alerte ni rapport publié pour le {jour} : page non créée.")
-            return True
-        contenu = page.produire_page_alertes(jour, alertes_jour)
+        if cible.is_file():
+            try:
+                existant = cible.read_text(encoding="utf-8")
+            except (OSError, UnicodeDecodeError):
+                existant = None
+            if existant is not None and not page.est_page_alertes(existant):
+                print(f"Rapport du {jour} illisible : page complète existante conservée.")
+                reecrire = False
+        if reecrire:
+            if not alertes_jour and not cible.exists():
+                print(f"Ni alerte ni rapport publié pour le {jour} : page non créée.")
+                return True
+            contenu = page.produire_page_alertes(jour, alertes_jour)
     else:
         rapport_html = None
         try:
@@ -659,12 +679,16 @@ def _rafraichir_page_alertes(args, jour: str) -> bool:
         contenu = page.produire_page(
             journee, redaction.url_page(jour), rapport_html, alertes=alertes_jour
         )
-    cible = dossier / f"{jour}.html"
-    ecrire_atomique(cible, contenu)
-    dates = sorted(p.stem for p in dossier.glob("????-??-??.html"))
+    if reecrire:
+        dossier.mkdir(parents=True, exist_ok=True)
+        ecrire_atomique(cible, contenu)
+    dates = pages.dates_sociales(dossier, getattr(args, "pages", None))
     ecrire_atomique(dossier / "index.html", page.produire_index(dates))
     if getattr(args, "sans_page", False):
-        print(f"Page écrite (non poussée) : {cible}")
+        if reecrire:
+            print(f"Page écrite (non poussée) : {cible}")
+        else:
+            print(f"Page existante conservée (non poussée) : {cible}")
         return True
     try:
         resultat = pages.publier_page(args.sortie, jour, args.pages)
@@ -673,6 +697,17 @@ def _rafraichir_page_alertes(args, jour: str) -> bool:
         return False
     print(f"Page GitHub Pages : {resultat}")
     return True
+
+
+def _pages(args) -> int:
+    """Régénère la page du jour et l'index, sans posts ni écriture de l'état social."""
+    jour = args.date or date_par_defaut()
+    try:
+        jour = lecture.valider_date(jour)
+    except lecture.JourneeIllisible as exc:
+        print(f"Date invalide : {exc}", file=sys.stderr)
+        return 2
+    return 0 if _rafraichir_page_alertes(args, jour) else 1
 
 
 def _alertes_sous_verrou(args, chemin_etat: Path) -> int:
@@ -891,6 +926,8 @@ def main(argv: list[str] | None = None) -> int:
         return _quotidien(args)
     if args.commande == "alertes":
         return _alertes(args)
+    if args.commande == "pages":
+        return _pages(args)
     try:
         journee = lecture.charger_journee(args.donnees, jour)
     except lecture.JourneeIllisible as exc:

@@ -4,6 +4,8 @@ from __future__ import annotations
 import json
 import re
 
+import pytest
+
 from secdailybrief_social import alertes, cli, lecture, page, pages
 
 
@@ -101,6 +103,7 @@ def test_avant_le_rapport_la_page_existe_deja_avec_les_alertes():
     assert "Cybersecurity alerts, 19 December 2026" in sortie
     assert "No immediate alert has been sent today." in sortie
     assert "will appear below on this same page" in sortie
+    assert page.MARQUEUR_PAGE_ALERTES in sortie
 
 
 def test_build_met_aussi_les_alertes_dans_la_page_quotidienne(tmp_path, donnees_19, capsys):
@@ -206,3 +209,282 @@ def test_un_echec_de_publication_pages_bloque_posts_et_memorisation(
     assert cli.main(args) == 1
     assert chemin_etat.read_text(encoding="utf-8") == avant
     assert "aucun post" in capsys.readouterr().err
+
+
+def test_la_commande_pages_publie_sans_post_ni_etat(
+    tmp_path, donnees_19, monkeypatch, capsys
+):
+    _ecrire(donnees_19, [_entree(jour="2026-12-20", titre="Alerte du matin")])
+    chemin_etat = tmp_path / "state" / "publications.json"
+    chemin_etat.parent.mkdir(parents=True)
+    chemin_etat.write_text(json.dumps(
+        {"version": 1, "journees": {}, "alertes_vues": ["cve:CVE-2024-0000"]}),
+        encoding="utf-8")
+    avant = chemin_etat.read_text(encoding="utf-8")
+    pages_dir = tmp_path / "pages"
+    (pages_dir / "social").mkdir(parents=True)
+    (pages_dir / "social" / "2026-12-18.html").write_text(
+        "<html>page deja publiee</html>\n", encoding="utf-8")
+    appels = []
+
+    def publier(sortie, jour, racine_pages):
+        appels.append((sortie, jour, racine_pages))
+        return "publiée"
+
+    def interdit(*args, **kwargs):  # pragma: no cover - le mode pages ne doit rien poster
+        raise AssertionError("aucun réseau social ne doit être utilisé")
+
+    monkeypatch.setattr(cli.pages, "publier_page", publier)
+    monkeypatch.setattr(cli, "_reseaux_configures", interdit)
+    for client in (cli.bluesky, cli.x_api, cli.discord_api, cli.telegram):
+        monkeypatch.setattr(client, "publier", interdit)
+    for variable in (
+        "SECD_SOCIAL_BLUESKY_IDENTIFIER", "SECD_SOCIAL_BLUESKY_APP_PASSWORD",
+        "SECD_SOCIAL_X_TOKEN", "SECD_SOCIAL_DISCORD_WEBHOOK",
+        "SECD_SOCIAL_TELEGRAM_TOKEN", "SECD_SOCIAL_TELEGRAM_CHAT",
+    ):
+        monkeypatch.setenv(variable, "secret-de-test")
+
+    args = [
+        "--donnees", str(donnees_19), "--date", "2026-12-20",
+        "--etat", str(chemin_etat), "--sortie", str(tmp_path / "site"),
+        "--pages", str(pages_dir), "pages",
+    ]
+    assert cli.main(args) == 0
+
+    assert appels == [(str(tmp_path / "site"), "2026-12-20", str(pages_dir))]
+    sortie = (tmp_path / "site" / "social" / "2026-12-20.html").read_text(encoding="utf-8")
+    assert "Alerte du matin" in sortie
+    assert 'id="alerte-CVE-2026-107811"' in sortie
+    assert 'id="rapport-complet"' in sortie
+    index = (tmp_path / "site" / "social" / "index.html").read_text(encoding="utf-8")
+    assert "./2026-12-20.html" in index
+    assert "./2026-12-18.html" in index
+    assert chemin_etat.read_text(encoding="utf-8") == avant
+    assert not chemin_etat.with_name(chemin_etat.name + ".lock").exists()
+    assert "Page GitHub Pages : publiée" in capsys.readouterr().out
+
+
+def test_la_commande_pages_ne_cree_pas_de_page_sans_alerte_ni_rapport(
+    tmp_path, donnees_19, monkeypatch, capsys
+):
+    def interdit(*args, **kwargs):  # pragma: no cover - rien ne doit être publié
+        raise AssertionError("aucune page ne doit être publiée")
+
+    monkeypatch.setattr(cli.pages, "publier_page", interdit)
+    args = [
+        "--donnees", str(donnees_19), "--date", "2026-12-20",
+        "--etat", str(tmp_path / "state" / "publications.json"),
+        "--sortie", str(tmp_path / "site"),
+        "--pages", str(tmp_path / "pages"), "pages",
+    ]
+    assert cli.main(args) == 0
+    assert "page non créée" in capsys.readouterr().out
+    assert not (tmp_path / "site").exists()
+
+
+def test_la_commande_pages_refuse_une_date_invalide(
+    tmp_path, donnees_19, monkeypatch, capsys
+):
+    def interdit(*args, **kwargs):  # pragma: no cover - la date est refusée avant
+        raise AssertionError("publication interdite")
+
+    monkeypatch.setattr(cli.pages, "publier_page", interdit)
+    args = [
+        "--donnees", str(donnees_19), "--date", "../victime",
+        "--etat", str(tmp_path / "state" / "publications.json"),
+        "--sortie", str(tmp_path / "site"),
+        "--pages", str(tmp_path / "pages"), "pages",
+    ]
+    assert cli.main(args) == 2
+    assert "Date invalide" in capsys.readouterr().err
+    assert not (tmp_path / "victime.html").exists()
+
+
+def test_build_conserve_les_pages_deja_publiees_dans_l_index(tmp_path, donnees_19):
+    pages_dir = tmp_path / "pages"
+    (pages_dir / "social").mkdir(parents=True)
+    (pages_dir / "social" / "2026-12-18.html").write_text(
+        "<html>page deja publiee</html>\n", encoding="utf-8")
+    args = [
+        "--donnees", str(donnees_19), "--date", "2026-12-19",
+        "--etat", str(tmp_path / "state" / "publications.json"),
+        "--sortie", str(tmp_path / "site"),
+        "--pages", str(pages_dir), "build",
+    ]
+    assert cli.main(args) == 0
+    index = (tmp_path / "site" / "social" / "index.html").read_text(encoding="utf-8")
+    assert "./2026-12-19.html" in index
+    assert "./2026-12-18.html" in index
+
+
+def test_l_index_ignore_les_faux_noms_de_date(tmp_path, donnees_19):
+    _ecrire(donnees_19, [_entree(jour="2026-12-20", titre="Alerte du matin")])
+    dossier_local = tmp_path / "site" / "social"
+    dossier_local.mkdir(parents=True)
+    (dossier_local / "2026-00-01.html").write_text("<html>faux local</html>", encoding="utf-8")
+    pages_dir = tmp_path / "pages"
+    (pages_dir / "social").mkdir(parents=True)
+    (pages_dir / "social" / "2026-99-01.html").write_text("<html>faux distant</html>", encoding="utf-8")
+    (pages_dir / "social" / "abcd-ef-gh.html").write_text("<html>faux distant</html>", encoding="utf-8")
+    (pages_dir / "social" / "2026-12-18.html").write_text(
+        "<html>page valide</html>\n", encoding="utf-8")
+    args = [
+        "--donnees", str(donnees_19), "--date", "2026-12-20",
+        "--etat", str(tmp_path / "state" / "publications.json"),
+        "--sortie", str(tmp_path / "site"),
+        "--pages", str(pages_dir), "pages", "--sans-page",
+    ]
+    assert cli.main(args) == 0
+    index = (tmp_path / "site" / "social" / "index.html").read_text(encoding="utf-8")
+    assert "./2026-12-20.html" in index
+    assert "./2026-12-18.html" in index
+    for faux in ("2026-00-01", "2026-99-01", "abcd-ef-gh"):
+        assert faux not in index
+
+
+@pytest.mark.parametrize("avec_alerte", [True, False], ids=["avec-alerte", "sans-alerte"])
+def test_un_rapport_illisible_conserve_une_page_complete_existante(
+    donnees_19, tmp_path, avec_alerte
+):
+    if avec_alerte:
+        _ecrire(donnees_19, [_entree()])
+    args = [
+        "--donnees", str(donnees_19), "--date", "2026-12-19",
+        "--etat", str(tmp_path / "state" / "publications.json"),
+        "--sortie", str(tmp_path / "site"),
+        "--pages", str(tmp_path / "pages"), "pages", "--sans-page",
+    ]
+    assert cli.main(args) == 0
+    chemin = tmp_path / "site" / "social" / "2026-12-19.html"
+    avant = chemin.read_text(encoding="utf-8")
+    assert '<h2 id="risks">Risks to watch</h2>' in avant
+    assert "<h2>Method</h2>" in avant
+    assert "will appear below on this same page" not in avant
+
+    (donnees_19 / "archive" / "2026-12-19.txt").unlink()
+
+    assert cli.main(args) == 0
+    assert chemin.read_text(encoding="utf-8") == avant
+
+
+def test_la_page_complete_conservee_est_encore_publiee(
+    donnees_19, tmp_path, monkeypatch
+):
+    args = [
+        "--donnees", str(donnees_19), "--date", "2026-12-19",
+        "--etat", str(tmp_path / "state" / "publications.json"),
+        "--sortie", str(tmp_path / "site"),
+        "--pages", str(tmp_path / "pages"),
+    ]
+    assert cli.main([*args, "pages", "--sans-page"]) == 0
+    chemin = tmp_path / "site" / "social" / "2026-12-19.html"
+    avant = chemin.read_text(encoding="utf-8")
+    (donnees_19 / "archive" / "2026-12-19.txt").unlink()
+    (tmp_path / "pages" / "social").mkdir(parents=True)
+    (tmp_path / "pages" / "social" / "2026-12-18.html").write_text(
+        "<html>page distante</html>\n", encoding="utf-8")
+    appels = []
+    index_publies = []
+
+    def publier(*arguments, **kwargs):
+        appels.append(arguments)
+        index_publies.append(
+            (tmp_path / "site" / "social" / "index.html").read_text(encoding="utf-8"))
+        return "publiée"
+
+    monkeypatch.setattr(cli.pages, "publier_page", publier)
+    assert cli.main([*args, "pages"]) == 0
+    assert appels
+    assert chemin.read_text(encoding="utf-8") == avant
+    assert "./2026-12-18.html" in index_publies[0]
+    assert "./2026-12-19.html" in index_publies[0]
+
+
+def test_la_page_complete_reste_conservee_si_le_rapport_cite_le_texte_d_attente(
+    donnees_19, tmp_path
+):
+    (donnees_19 / "archive" / "2026-12-19.html").write_text(
+        "<html><body><p>The full daily report of the day will appear below "
+        "on this same page</p></body></html>",
+        encoding="utf-8",
+    )
+    args = [
+        "--donnees", str(donnees_19), "--date", "2026-12-19",
+        "--etat", str(tmp_path / "state" / "publications.json"),
+        "--sortie", str(tmp_path / "site"),
+        "--pages", str(tmp_path / "pages"), "pages", "--sans-page",
+    ]
+    assert cli.main(args) == 0
+    chemin = tmp_path / "site" / "social" / "2026-12-19.html"
+    avant = chemin.read_text(encoding="utf-8")
+    assert "will appear below on this same page" in avant
+
+    (donnees_19 / "archive" / "2026-12-19.txt").unlink()
+
+    assert cli.main(args) == 0
+    assert chemin.read_text(encoding="utf-8") == avant
+
+
+def test_est_page_alertes_distingue_alerte_complet_et_heritage():
+    heritage = (
+        '<!doctype html><html lang="en"><body>'
+        '<p class="note">The full daily report of the day will appear below on this same page '
+        "once it is published. Keep this link: it is updated in place.</p>"
+        "</body></html>"
+    )
+    assert page.est_page_alertes(heritage)
+    assert page.est_page_alertes(page.MARQUEUR_PAGE_ALERTES)
+    assert not page.est_page_alertes(
+        page.MARQUEUR_PAGE_ALERTES + '<h2 id="risks">Risks to watch</h2>'
+    )
+    assert not page.est_page_alertes(
+        page.MARQUEUR_PAGE_ALERTES + "<h2>Method</h2>"
+    )
+
+
+def test_une_page_locale_non_utf8_ne_bloque_pas_la_commande(donnees_19, tmp_path):
+    chemin = tmp_path / "site" / "social" / "2026-12-20.html"
+    chemin.parent.mkdir(parents=True)
+    chemin.write_bytes(b"\xff\xfe caf\xe9")
+    args = [
+        "--donnees", str(donnees_19), "--date", "2026-12-20",
+        "--etat", str(tmp_path / "state" / "publications.json"),
+        "--sortie", str(tmp_path / "site"),
+        "--pages", str(tmp_path / "pages"), "pages", "--sans-page",
+    ]
+    assert cli.main(args) == 0
+    assert "Full report of the day" in chemin.read_text(encoding="utf-8")
+
+
+def test_une_page_d_alerte_heritee_est_regeneree_avec_les_nouvelles_alertes(
+    donnees_19, tmp_path
+):
+    heritage = (
+        '<!doctype html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n'
+        "<title>Cybersecurity alerts</title>\n</head>\n<body>\n<main>\n"
+        '<p class="note">No immediate alert has been sent today.</p>\n'
+        '<section id="rapport-complet">\n<h2>Full report of the day</h2>\n'
+        '<p class="note">The full daily report of the day will appear below on this same page '
+        "once it is published. Keep this link: it is updated in place.</p>\n"
+        "</section>\n</main>\n</body>\n</html>\n"
+    )
+    nouvelle = {
+        **_entree(jour="2026-12-20", titre="Nouvelle alerte", heure="18:00:00"),
+        "id": "cve:CVE-2026-999001",
+        "cves": ["CVE-2026-999001"],
+    }
+    site = tmp_path / "site" / "social"
+    site.mkdir(parents=True)
+    (site / "2026-12-20.html").write_text(heritage, encoding="utf-8")
+    _ecrire(donnees_19, [nouvelle])
+    args = [
+        "--donnees", str(donnees_19), "--date", "2026-12-20",
+        "--etat", str(tmp_path / "state" / "publications.json"),
+        "--sortie", str(tmp_path / "site"),
+        "--pages", str(tmp_path / "pages"), "pages", "--sans-page",
+    ]
+    assert cli.main(args) == 0
+    sortie = (site / "2026-12-20.html").read_text(encoding="utf-8")
+    assert "Nouvelle alerte" in sortie
+    assert page.MARQUEUR_PAGE_ALERTES in sortie
